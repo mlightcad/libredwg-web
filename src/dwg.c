@@ -250,7 +250,8 @@ dwg_fixup_viewport_ids (Dwg_Data *restrict dwg)
       Dwg_Object *vp_block = NULL;
 
       if (obj->supertype != DWG_SUPERTYPE_ENTITY
-          || obj->fixedtype != DWG_TYPE_VIEWPORT)
+          || obj->fixedtype != DWG_TYPE_VIEWPORT || !obj->tio.entity
+          || !obj->tio.entity->tio.VIEWPORT)
         continue;
 
       _ent = obj->tio.entity;
