@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import test from 'node:test'
+
+import { Dwg_File_Type, LibreDwg } from '../dist/libredwg-web.js'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const wasmDir = join(__dirname, '..', 'wasm')
+const fixture = join(__dirname, 'fixtures/mesh.dxf')
+
+/**
+ * A subdivision MESH used to be dropped as UNKNOWN_ENT. Its level-0 control
+ * mesh (vertices plus the count-prefixed face list) must come through.
+ */
+test('decodes the control mesh of a subdivision MESH', async () => {
+  const libredwg = await LibreDwg.create(wasmDir)
+  const ptr = libredwg.dwg_read_data(
+    readFileSync(fixture, 'utf8'),
+    Dwg_File_Type.DXF
+  )
+  assert.ok(ptr)
+  try {
+    const { database, stats } = libredwg.convertEx(ptr)
+    const meshes = database.entities.filter(e => e.type === 'MESH')
+    assert.equal(meshes.length, 1)
+    const mesh = meshes[0]
+    assert.equal(mesh.subdivisionLevel, 2)
+    assert.equal(mesh.vertices.length, 5 * 3)
+    assert.deepEqual(Array.from(mesh.vertices.slice(12, 15)), [5, 5, 8])
+    // Four triangles then one quad, each face prefixed by its vertex count
+    assert.deepEqual(
+      Array.from(mesh.faces),
+      [3, 0, 1, 4, 3, 1, 2, 4, 3, 2, 3, 4, 3, 3, 0, 4, 4, 0, 3, 2, 1]
+    )
+    assert.equal(stats.unknownEntityCount, 0)
+  } finally {
+    libredwg.dwg_free(ptr)
+  }
+})

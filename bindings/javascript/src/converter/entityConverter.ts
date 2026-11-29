@@ -55,6 +55,7 @@ import {
   DwgPoint2D,
   DwgPoint3D,
   DwgPointEntity,
+  DwgMeshEntity,
   DwgPolyline2dEntity,
   DwgPolyline3dEntity,
   DwgPolylineBoundaryPath,
@@ -224,6 +225,8 @@ export class LibreEntityConverter {
         return this.convertOleFrame(entity_tio, commonAttrs)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_POINT) {
         return this.convertPoint(entity_tio, commonAttrs)
+      } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_MESH) {
+        return this.convertMesh(commonAttrs, object_ptr)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_POLYLINE_2D) {
         return this.convertPolyline2d(entity_tio, commonAttrs, object_ptr)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_POLYLINE_3D) {
@@ -1938,6 +1941,24 @@ export class LibreEntityConverter {
       thickness: thickness,
       extrusionDirection: extrusionDirection,
       angle: angle
+    }
+  }
+
+  /**
+   * Converts a subdivision mesh, keeping its level-0 control mesh.
+   */
+  private convertMesh(
+    commonAttrs: DwgCommonAttributes,
+    object: Dwg_Object_Ptr
+  ): DwgMeshEntity {
+    const { subdivisionLevel, vertices, faces } =
+      this.libredwg.dwg_entity_mesh_get_data(object)
+    return {
+      type: 'MESH',
+      ...commonAttrs,
+      subdivisionLevel,
+      vertices,
+      faces
     }
   }
 
