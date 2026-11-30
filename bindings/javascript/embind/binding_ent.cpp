@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <emscripten/bind.h>
 #include <string>
 
@@ -173,6 +174,46 @@ emscripten::val dwg_entity_polyline_2d_get_vertices_wrapper(Dwg_Object_Ptr obj_p
     result.set("success", false);
     result.set("message", "Null pointer passed or object isn't a 2d poyline!");
   }
+  return result;
+}
+
+// Returns { subdivisionLevel, vertices: Float64Array(x,y,z...), faces: Uint32Array }
+// for one MESH (subdivision mesh). `faces` is the DXF 90 list: for each face
+// the vertex count followed by that many vertex indices.
+//
+// LibreDWG stores DXF 71 (mesh version, typically 2) in `dlevel` and DXF 91
+// (subdivision level) in `num_subdiv_vertex` — that name is historical; it is
+// not a vertex count. See src/dwg2.spec MESH.
+emscripten::val dwg_entity_mesh_get_data_wrapper(Dwg_Object_Ptr obj_ptr) {
+  Dwg_Object* obj = reinterpret_cast<Dwg_Object*>(obj_ptr);
+  emscripten::val result = emscripten::val::object();
+  if (!obj || obj->fixedtype != DWG_TYPE_MESH || !obj->tio.entity
+      || !obj->tio.entity->tio.MESH) {
+    result.set("success", false);
+    result.set("message", std::string("Null pointer passed or object isn't a mesh!"));
+    return result;
+  }
+  Dwg_Entity_MESH *_obj = obj->tio.entity->tio.MESH;
+  if (_obj->num_vertex > (SIZE_MAX / 3)) {
+    result.set("success", false);
+    result.set("message", std::string("MESH vertex count overflows the typed array size!"));
+    return result;
+  }
+
+  emscripten::val vertices = emscripten::val::global("Float64Array").new_((size_t)_obj->num_vertex * 3);
+  for (BITCODE_BL i = 0; _obj->vertex && i < _obj->num_vertex; i++) {
+    vertices.set((size_t)i * 3, _obj->vertex[i].x);
+    vertices.set((size_t)i * 3 + 1, _obj->vertex[i].y);
+    vertices.set((size_t)i * 3 + 2, _obj->vertex[i].z);
+  }
+  emscripten::val faces = emscripten::val::global("Uint32Array").new_((size_t)_obj->num_faces);
+  for (BITCODE_BL i = 0; _obj->faces && i < _obj->num_faces; i++)
+    faces.set((size_t)i, (unsigned int)_obj->faces[i]);
+
+  result.set("success", true);
+  result.set("subdivisionLevel", (unsigned int)_obj->num_subdiv_vertex);
+  result.set("vertices", vertices);
+  result.set("faces", faces);
   return result;
 }
 
@@ -512,6 +553,7 @@ EMSCRIPTEN_BINDINGS(libredwg_dwg_entity) {
   DEFINE_FUNC(dwg_entity_polyline_2d_get_numpoints);
   DEFINE_FUNC(dwg_entity_polyline_2d_get_points);
   DEFINE_FUNC(dwg_entity_polyline_2d_get_vertices);
+  DEFINE_FUNC(dwg_entity_mesh_get_data);
   DEFINE_FUNC(dwg_entity_polyline_3d_get_numpoints);
   DEFINE_FUNC(dwg_entity_polyline_3d_get_points);
   DEFINE_FUNC(dwg_entity_polyline_3d_get_vertices);
