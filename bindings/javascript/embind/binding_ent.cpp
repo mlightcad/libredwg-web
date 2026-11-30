@@ -1,6 +1,7 @@
 #include <cstdint>
 #include <emscripten/bind.h>
 #include <string>
+#include <vector>
 
 #include "dwg.h"
 #include "dwg_api.h"
@@ -214,6 +215,77 @@ emscripten::val dwg_entity_mesh_get_data_wrapper(Dwg_Object_Ptr obj_ptr) {
   result.set("subdivisionLevel", (unsigned int)_obj->num_subdiv_vertex);
   result.set("vertices", vertices);
   result.set("faces", faces);
+  return result;
+}
+
+// Returns { success, points: Float64Array(x,y,z...), faces: Int32Array(i0,i1,i2,i3...) }
+// for one POLYLINE_PFACE (polyface mesh). A polyface mesh owns two kinds of
+// vertex records: point vertices, then face records of four vertex indices.
+// Face indices are signed and 1-based as stored in the file: 0 marks an unused
+// slot and a negative value marks a hidden edge.
+emscripten::val dwg_entity_polyline_pface_get_mesh_wrapper(Dwg_Object_Ptr obj_ptr) {
+  Dwg_Object* obj = reinterpret_cast<Dwg_Object*>(obj_ptr);
+  emscripten::val result = emscripten::val::object();
+  if (!obj || obj->fixedtype != DWG_TYPE_POLYLINE_PFACE || !obj->parent
+      || !obj->tio.entity || !obj->tio.entity->tio.POLYLINE_PFACE) {
+    result.set("success", false);
+    result.set("message", std::string("Null pointer passed or object isn't a polyface mesh!"));
+    return result;
+  }
+
+  Dwg_Data *dwg = obj->parent;
+  Dwg_Entity_POLYLINE_PFACE *_obj = obj->tio.entity->tio.POLYLINE_PFACE;
+  std::vector<Dwg_Object *> vobjs;
+  if (dwg->header.version >= R_2004) {
+    for (BITCODE_BL i = 0; _obj->vertex && i < _obj->num_owned; i++) {
+      Dwg_Object *vobj = dwg_ref_object (dwg, _obj->vertex[i]);
+      if (vobj)
+        vobjs.push_back (vobj);
+    }
+  } else if (dwg->header.version >= R_13b1) {
+    Dwg_Object *vobj = dwg_ref_object (dwg, _obj->first_vertex);
+    Dwg_Object *vlast = dwg_ref_object (dwg, _obj->last_vertex);
+    while (vobj) {
+      vobjs.push_back (vobj);
+      /* Stop after vlast. Advancing first would skip that vertex. */
+      if (vlast && vobj == vlast)
+        break;
+      vobj = dwg_next_object (vobj);
+    }
+  } else {
+    Dwg_Object *vobj = obj;
+    while ((vobj = dwg_next_object (vobj)) && vobj->fixedtype != DWG_TYPE_SEQEND)
+      vobjs.push_back (vobj);
+  }
+
+  std::vector<double> points;
+  std::vector<int> faces;
+  for (Dwg_Object *vobj : vobjs) {
+    if (!vobj->tio.entity)
+      continue;
+    if (vobj->fixedtype == DWG_TYPE_VERTEX_PFACE && vobj->tio.entity->tio.VERTEX_PFACE) {
+      Dwg_Entity_VERTEX_PFACE *v = vobj->tio.entity->tio.VERTEX_PFACE;
+      points.push_back (v->point.x);
+      points.push_back (v->point.y);
+      points.push_back (v->point.z);
+    } else if (vobj->fixedtype == DWG_TYPE_VERTEX_PFACE_FACE
+               && vobj->tio.entity->tio.VERTEX_PFACE_FACE) {
+      Dwg_Entity_VERTEX_PFACE_FACE *f = vobj->tio.entity->tio.VERTEX_PFACE_FACE;
+      for (int k = 0; k < 4; k++)
+        faces.push_back (f->vertind[k]);
+    }
+  }
+
+  emscripten::val points_arr = emscripten::val::global("Float64Array").new_(points.size());
+  for (size_t i = 0; i < points.size(); i++)
+    points_arr.set(i, points[i]);
+  emscripten::val faces_arr = emscripten::val::global("Int32Array").new_(faces.size());
+  for (size_t i = 0; i < faces.size(); i++)
+    faces_arr.set(i, faces[i]);
+
+  result.set("success", true);
+  result.set("points", points_arr);
+  result.set("faces", faces_arr);
   return result;
 }
 
@@ -554,6 +626,7 @@ EMSCRIPTEN_BINDINGS(libredwg_dwg_entity) {
   DEFINE_FUNC(dwg_entity_polyline_2d_get_points);
   DEFINE_FUNC(dwg_entity_polyline_2d_get_vertices);
   DEFINE_FUNC(dwg_entity_mesh_get_data);
+  DEFINE_FUNC(dwg_entity_polyline_pface_get_mesh);
   DEFINE_FUNC(dwg_entity_polyline_3d_get_numpoints);
   DEFINE_FUNC(dwg_entity_polyline_3d_get_points);
   DEFINE_FUNC(dwg_entity_polyline_3d_get_vertices);

@@ -129,6 +129,18 @@ function isValidMeshFaceList(faces: Uint32Array, vertexCount: number) {
   return true
 }
 
+/**
+ * Checks a polyface face list: four signed 1-based vertex indices per face,
+ * where 0 is an unused slot. Every used index must address an existing point.
+ */
+function isValidPolyfaceFaceList(faces: Int32Array, pointCount: number) {
+  if (faces.length % 4 !== 0) return false
+  for (let i = 0; i < faces.length; i++) {
+    if (Math.abs(faces[i]) > pointCount) return false
+  }
+  return true
+}
+
 export class LibreEntityConverter {
   libredwg: LibreDwgEx
   layers: Map<string, string> = new Map()
@@ -252,6 +264,8 @@ export class LibreEntityConverter {
         return this.convertPolyline2d(entity_tio, commonAttrs, object_ptr)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_POLYLINE_3D) {
         return this.convertPolyline3d(entity_tio, commonAttrs, object_ptr)
+      } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_POLYLINE_PFACE) {
+        return this.convertPolylinePface(entity_tio, commonAttrs, object_ptr)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_PROXY_ENTITY) {
         return this.convertProxyEntity(entity_tio, commonAttrs, object_ptr)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_RAY) {
@@ -2064,6 +2078,65 @@ export class LibreEntityConverter {
           flag: vertex.flag
         } as unknown as DwgVertex3dEntity
       })
+    }
+  }
+
+  /**
+   * Converts a polyface mesh to a POLYLINE2D entity with the polyface flag
+   * (64). Point vertices carry flag 64 | 128, and face records carry flag 128
+   * with `polyfaceIndex0..3`, the signed 1-based indices as stored in the file.
+   */
+  private convertPolylinePface(
+    entity: Dwg_Object_Entity_Ptr,
+    commonAttrs: DwgCommonAttributes,
+    object: Dwg_Object_Ptr
+  ): DwgPolyline2dEntity {
+    const libredwg = this.libredwg
+    const extrusionDirection = libredwg.dwg_dynapi_entity_data<DwgPoint3D>(entity, 'extrusion')
+    const { success, points, faces } =
+      libredwg.dwg_entity_polyline_pface_get_mesh(object)
+    if (!success || !isValidPolyfaceFaceList(faces, points.length / 3)) {
+      // Keep the entity so consumers still see it, but make the broken mesh
+      // visible in the conversion stats.
+      this.invalidMeshCount++
+      console.warn('Malformed polyface mesh, handle:', commonAttrs.handle)
+    }
+
+    const vertices: DwgVertex2dEntity[] = []
+    for (let i = 0; i + 2 < points.length; i += 3) {
+      vertices.push({
+        x: points[i],
+        y: points[i + 1],
+        z: points[i + 2],
+        flag: 64 | 128
+      } as unknown as DwgVertex2dEntity)
+    }
+    for (let i = 0; i + 3 < faces.length; i += 4) {
+      vertices.push({
+        x: 0,
+        y: 0,
+        z: 0,
+        flag: 128,
+        polyfaceIndex0: faces[i],
+        polyfaceIndex1: faces[i + 1],
+        polyfaceIndex2: faces[i + 2],
+        polyfaceIndex3: faces[i + 3]
+      } as unknown as DwgVertex2dEntity)
+    }
+    return {
+      type: 'POLYLINE2D',
+      ...commonAttrs,
+      flag: 64,
+      smoothType: 0,
+      startWidth: 0,
+      endWidth: 0,
+      elevation: 0,
+      extrusionDirection: extrusionDirection,
+      vertices: vertices,
+      meshMVertexCount: 0,
+      meshNVertexCount: 0,
+      surfaceMDensity: 0,
+      surfaceNDensity: 0
     }
   }
 

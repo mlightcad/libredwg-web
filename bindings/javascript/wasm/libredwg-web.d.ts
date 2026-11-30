@@ -530,6 +530,7 @@ interface EmbindModule {
   dwg_entity_polyline_2d_get_points(_0: number): any;
   dwg_entity_polyline_2d_get_vertices(_0: number): any;
   dwg_entity_mesh_get_data(_0: number): any;
+  dwg_entity_polyline_pface_get_mesh(_0: number): any;
   dwg_entity_polyline_3d_get_numpoints(_0: number): any;
   dwg_entity_polyline_3d_get_points(_0: number): any;
   dwg_entity_polyline_3d_get_vertices(_0: number): any;
