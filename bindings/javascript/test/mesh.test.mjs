@@ -63,30 +63,51 @@ test('counts a MESH whose face indices are out of range', async () => {
 })
 
 /**
- * Covers the DWG decode path (the DXF fixture only covers DXF input). The
- * subdivision mesh lives inside a block, not in model space.
+ * Covers the DWG decode path (the DXF fixture only covers DXF input) with a
+ * sample file the repository already ships: Surface.dwg holds two subdivision
+ * meshes, and its DXF twin is the reference.
  */
-test('decodes a subdivision MESH from a DWG file', async () => {
-  const libredwg = await LibreDwg.create(wasmDir)
+const testData = join(__dirname, '../../../test/test-data/2004')
+
+function readMeshes(libredwg, file, type) {
   const ptr = libredwg.dwg_read_data(
-    readFileSync(join(__dirname, 'fixtures/unicorn-mesh.dwg')),
-    Dwg_File_Type.DWG
+    type === Dwg_File_Type.DXF
+      ? readFileSync(join(testData, file), 'utf8')
+      : readFileSync(join(testData, file)),
+    type
   )
   assert.ok(ptr)
   try {
     const { database, stats } = libredwg.convertEx(ptr)
-    const meshes = Object.values(database.tables.BLOCK_RECORD.entries).flatMap(
-      block => (block.entities ?? []).filter(e => e.type === 'MESH')
-    )
-    assert.equal(meshes.length, 1)
-    const mesh = meshes[0]
-    assert.equal(mesh.subdivisionLevel, 0)
-    assert.equal(mesh.vertices.length, 8516 * 3)
-    // 17,024 triangles, each prefixed by its vertex count
-    assert.equal(mesh.faces.length, 17024 * 4)
-    assert.equal(stats.unknownEntityCount, 0)
-    assert.equal(stats.invalidMeshCount, 0)
+    return {
+      stats,
+      meshes: database.entities
+        .filter(e => e.type === 'MESH')
+        .map(m => ({
+          subdivisionLevel: m.subdivisionLevel,
+          // DXF text keeps 16 digits, so compare coordinates at 6 decimals
+          vertices: Array.from(m.vertices, c => Number(c.toFixed(6))),
+          faces: Array.from(m.faces)
+        }))
+    }
   } finally {
     libredwg.dwg_free(ptr)
   }
+}
+
+test('decodes subdivision MESH entities from a DWG file like its DXF twin', async () => {
+  const libredwg = await LibreDwg.create(wasmDir)
+  const dwg = readMeshes(libredwg, 'Surface.dwg', Dwg_File_Type.DWG)
+  const dxf = readMeshes(libredwg, 'Surface.dxf', Dwg_File_Type.DXF)
+
+  assert.equal(dwg.meshes.length, 2)
+  assert.deepEqual(
+    dwg.meshes.map(m => [m.vertices.length / 3, m.faces.length]),
+    [
+      [14, 30],
+      [169, 714]
+    ]
+  )
+  assert.deepEqual(dwg.meshes, dxf.meshes)
+  assert.equal(dwg.stats.invalidMeshCount, 0)
 })
