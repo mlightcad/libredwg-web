@@ -1565,9 +1565,11 @@ export class LibreDwg {
     faces: Uint32Array
   } {
     const wasmInstance = this.wasmInstance
+    // `subdivisionLevel` is DXF 91 (num_subdiv_vertex), not DXF 71 (dlevel,
+    // the mesh version).
     const result = wasmInstance.dwg_entity_mesh_get_data(ptr)
     return {
-      subdivisionLevel: result.dlevel ?? 0,
+      subdivisionLevel: result.subdivisionLevel ?? 0,
       vertices: result.vertices ?? new Float64Array(0),
       faces: result.faces ?? new Uint32Array(0)
     }

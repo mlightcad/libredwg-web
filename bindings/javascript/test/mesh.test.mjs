@@ -26,7 +26,8 @@ test('decodes the control mesh of a subdivision MESH', async () => {
     const meshes = database.entities.filter(e => e.type === 'MESH')
     assert.equal(meshes.length, 1)
     const mesh = meshes[0]
-    assert.equal(mesh.subdivisionLevel, 2)
+    // DXF 91 (not 71, which is the mesh version and is 2 in the fixture)
+    assert.equal(mesh.subdivisionLevel, 3)
     assert.equal(mesh.vertices.length, 5 * 3)
     assert.deepEqual(Array.from(mesh.vertices.slice(12, 15)), [5, 5, 8])
     // Four triangles then one quad, each face prefixed by its vertex count
