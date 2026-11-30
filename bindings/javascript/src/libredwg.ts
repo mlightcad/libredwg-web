@@ -1553,6 +1553,29 @@ export class LibreDwg {
   }
 
   /**
+   * Returns the control mesh of one subdivision mesh (Dwg_Entity_MESH).
+   * @group Dwg_Entity_MESH Methods
+   * @param ptr Pointer to one Dwg_Object (not Dwg_Entity_MESH) instance.
+   * @returns `vertices` is a flat array of x, y, z. `faces` lists, for each
+   * face, its vertex count followed by that many vertex indices.
+   */
+  dwg_entity_mesh_get_data(ptr: Dwg_Object_Ptr): {
+    subdivisionLevel: number
+    vertices: Float64Array
+    faces: Uint32Array
+  } {
+    const wasmInstance = this.wasmInstance
+    // `subdivisionLevel` is DXF 91 (num_subdiv_vertex), not DXF 71 (dlevel,
+    // the mesh version).
+    const result = wasmInstance.dwg_entity_mesh_get_data(ptr)
+    return {
+      subdivisionLevel: result.subdivisionLevel ?? 0,
+      vertices: result.vertices ?? new Float64Array(0),
+      faces: result.faces ?? new Uint32Array(0)
+    }
+  }
+
+  /**
    * Returns the number of points in Dwg_Entity_POLYLINE_3D.
    * @group Dwg_Entity_POLYLINE_3D Methods
    * @param ptr Pointer to one Dwg_Object (not Dwg_Entity_POLYLINE_3D) instance.

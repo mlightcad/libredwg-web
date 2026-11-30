@@ -38,6 +38,7 @@ import {
   DwgLineEntity,
   DwgLWPolylineEntity,
   DwgLWPolylineVertex,
+  DwgMeshEntity,
   DwgMLineEntity,
   DwgMLineVertex,
   DwgMTextDrawingDirection,
@@ -212,6 +213,8 @@ export class LibreEntityConverter {
         return this.convertLine(entity_tio, commonAttrs)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_LWPOLYLINE) {
         return this.convertLWPolyline(entity_tio, commonAttrs)
+      } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_MESH) {
+        return this.convertMesh(commonAttrs, object_ptr)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_MLINE) {
         return this.convertMLine(entity_tio, commonAttrs)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_MULTILEADER) {
@@ -1938,6 +1941,24 @@ export class LibreEntityConverter {
       thickness: thickness,
       extrusionDirection: extrusionDirection,
       angle: angle
+    }
+  }
+
+  /**
+   * Converts a subdivision mesh, keeping its level-0 control mesh.
+   */
+  private convertMesh(
+    commonAttrs: DwgCommonAttributes,
+    object: Dwg_Object_Ptr
+  ): DwgMeshEntity {
+    const { subdivisionLevel, vertices, faces } =
+      this.libredwg.dwg_entity_mesh_get_data(object)
+    return {
+      type: 'MESH',
+      ...commonAttrs,
+      subdivisionLevel,
+      vertices,
+      faces
     }
   }
 
