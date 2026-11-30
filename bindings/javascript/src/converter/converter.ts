@@ -301,7 +301,8 @@ export class LibreDwgConverter {
 
   getConversionStats() {
     return {
-      unknownEntityCount: this.entityConverter.unknownEntityCount
+      unknownEntityCount: this.entityConverter.unknownEntityCount,
+      invalidMeshCount: this.entityConverter.invalidMeshCount
     }
   }
 
