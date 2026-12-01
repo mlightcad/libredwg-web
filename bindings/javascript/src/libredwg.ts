@@ -1580,6 +1580,30 @@ export class LibreDwg {
   }
 
   /**
+   * Returns the vertices and faces of one polyface mesh (Dwg_Entity_POLYLINE_PFACE).
+   * @group Dwg_Entity_POLYLINE_PFACE Methods
+   * @param ptr Pointer to one Dwg_Object (not Dwg_Entity_POLYLINE_PFACE) instance.
+   * @returns `success` is false when the object is not a readable polyface
+   * mesh, in which case the arrays are empty. `points` is a flat array of
+   * x, y, z. `faces` holds four signed 1-based vertex indices per face: 0 marks
+   * an unused slot and a negative value marks a hidden edge. The indices are
+   * not checked against the point array.
+   */
+  dwg_entity_polyline_pface_get_mesh(ptr: Dwg_Object_Ptr): {
+    success: boolean
+    points: Float64Array
+    faces: Int32Array
+  } {
+    const wasmInstance = this.wasmInstance
+    const result = wasmInstance.dwg_entity_polyline_pface_get_mesh(ptr)
+    return {
+      success: result.success === true,
+      points: result.points ?? new Float64Array(0),
+      faces: result.faces ?? new Int32Array(0)
+    }
+  }
+
+  /**
    * Returns the number of points in Dwg_Entity_POLYLINE_3D.
    * @group Dwg_Entity_POLYLINE_3D Methods
    * @param ptr Pointer to one Dwg_Object (not Dwg_Entity_POLYLINE_3D) instance.
