@@ -265,7 +265,7 @@ export class LibreEntityConverter {
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_POLYLINE_3D) {
         return this.convertPolyline3d(entity_tio, commonAttrs, object_ptr)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_POLYLINE_PFACE) {
-        return this.convertPolylinePface(entity_tio, commonAttrs, object_ptr)
+        return this.convertPolylinePface(commonAttrs, object_ptr)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_PROXY_ENTITY) {
         return this.convertProxyEntity(entity_tio, commonAttrs, object_ptr)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_RAY) {
@@ -2087,12 +2087,12 @@ export class LibreEntityConverter {
    * with `polyfaceIndex0..3`, the signed 1-based indices as stored in the file.
    */
   private convertPolylinePface(
-    entity: Dwg_Object_Entity_Ptr,
     commonAttrs: DwgCommonAttributes,
     object: Dwg_Object_Ptr
   ): DwgPolyline2dEntity {
     const libredwg = this.libredwg
-    const extrusionDirection = libredwg.dwg_dynapi_entity_data<DwgPoint3D>(entity, 'extrusion')
+    // POLYLINE_PFACE has no extrusion (or elevation) field in libredwg: the
+    // DXF group 10 elevation is an artifact of the DXF representation.
     const { success, points, faces } =
       libredwg.dwg_entity_polyline_pface_get_mesh(object)
     if (!success || !isValidPolyfaceFaceList(faces, points.length / 3)) {
@@ -2131,7 +2131,6 @@ export class LibreEntityConverter {
       startWidth: 0,
       endWidth: 0,
       elevation: 0,
-      extrusionDirection: extrusionDirection,
       vertices: vertices,
       meshMVertexCount: 0,
       meshNVertexCount: 0,

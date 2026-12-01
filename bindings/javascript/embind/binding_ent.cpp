@@ -245,7 +245,9 @@ emscripten::val dwg_entity_polyline_pface_get_mesh_wrapper(Dwg_Object_Ptr obj_pt
   } else if (dwg->header.version >= R_13b1) {
     Dwg_Object *vobj = dwg_ref_object (dwg, _obj->first_vertex);
     Dwg_Object *vlast = dwg_ref_object (dwg, _obj->last_vertex);
-    while (vobj) {
+    /* Also stop at SEQEND: with an unresolved last_vertex the walk would
+       otherwise run on and collect the vertices of later polyface meshes. */
+    while (vobj && vobj->fixedtype != DWG_TYPE_SEQEND) {
       vobjs.push_back (vobj);
       /* Stop after vlast. Advancing first would skip that vertex. */
       if (vlast && vobj == vlast)
