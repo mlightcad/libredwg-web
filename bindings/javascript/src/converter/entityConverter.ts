@@ -112,16 +112,35 @@ type DwgDimensionCommonAttributes = Omit<
   | 'transparencyType'
 >
 
+/**
+ * Checks a MESH face list: each face is a vertex count followed by that many
+ * vertex indices, and every index must address an existing vertex.
+ */
+function isValidMeshFaceList(faces: Uint32Array, vertexCount: number) {
+  let i = 0
+  while (i < faces.length) {
+    const size = faces[i]
+    if (size < 3 || i + 1 + size > faces.length) return false
+    for (let j = i + 1; j <= i + size; j++) {
+      if (faces[j] >= vertexCount) return false
+    }
+    i += size + 1
+  }
+  return true
+}
+
 export class LibreEntityConverter {
   libredwg: LibreDwgEx
   layers: Map<string, string> = new Map()
   ltypes: Map<string, string> = new Map()
   classes: DwgClassLookup[] = []
   unknownEntityCount: number
+  invalidMeshCount: number
 
   constructor(instance: LibreDwgEx) {
     this.libredwg = instance
     this.unknownEntityCount = 0
+    this.invalidMeshCount = 0
   }
 
   prepare(db: DwgDatabase, force: boolean = false) {
@@ -140,6 +159,7 @@ export class LibreEntityConverter {
     }
     this.classes = db.classes
     this.unknownEntityCount = 0
+    this.invalidMeshCount = 0
   }
 
   setClasses(classes: DwgClassLookup[]) {
@@ -151,6 +171,7 @@ export class LibreEntityConverter {
     this.ltypes.clear()
     this.classes = []
     this.unknownEntityCount = 0
+    this.invalidMeshCount = 0
   }
 
   convert(object_ptr: Dwg_Object_Ptr): DwgEntity | undefined {
@@ -1951,8 +1972,14 @@ export class LibreEntityConverter {
     commonAttrs: DwgCommonAttributes,
     object: Dwg_Object_Ptr
   ): DwgMeshEntity {
-    const { subdivisionLevel, vertices, faces } =
+    const { success, subdivisionLevel, vertices, faces } =
       this.libredwg.dwg_entity_mesh_get_data(object)
+    if (!success || !isValidMeshFaceList(faces, vertices.length / 3)) {
+      // Keep the entity so consumers still see it, but make the broken mesh
+      // visible in the conversion stats.
+      this.invalidMeshCount++
+      console.warn('Malformed MESH entity, handle:', commonAttrs.handle)
+    }
     return {
       type: 'MESH',
       ...commonAttrs,

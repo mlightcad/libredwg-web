@@ -1557,9 +1557,12 @@ export class LibreDwg {
    * @group Dwg_Entity_MESH Methods
    * @param ptr Pointer to one Dwg_Object (not Dwg_Entity_MESH) instance.
    * @returns `vertices` is a flat array of x, y, z. `faces` lists, for each
-   * face, its vertex count followed by that many vertex indices.
+   * face, its vertex count followed by that many vertex indices. `success` is
+   * false when the object is not a readable MESH, in which case the arrays are
+   * empty. The face list is not checked against the vertex array.
    */
   dwg_entity_mesh_get_data(ptr: Dwg_Object_Ptr): {
+    success: boolean
     subdivisionLevel: number
     vertices: Float64Array
     faces: Uint32Array
@@ -1569,6 +1572,7 @@ export class LibreDwg {
     // the mesh version).
     const result = wasmInstance.dwg_entity_mesh_get_data(ptr)
     return {
+      success: result.success === true,
       subdivisionLevel: result.subdivisionLevel ?? 0,
       vertices: result.vertices ?? new Float64Array(0),
       faces: result.faces ?? new Uint32Array(0)
