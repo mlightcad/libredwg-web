@@ -84,9 +84,10 @@ emscripten::val get_obj_value(const Dwg_Data *dwg, T _obj, const Dwg_DYNAPI_fiel
   result.set("success", true); 
   if (f->is_string || strEQc(f->type, "TF")) {
     // UTF8 String
-    // Subclass reads (e.g. MLEADER_Content_MText.default_text) pass dwg=NULL.
-    // BITCODE_T ("T") fields are UTF-16 in DWG; without dwg we must still decode as TU.
-    const bool is_tu = dwg ? IS_FROM_TU_DWG (dwg) : strEQc (f->type, "T");
+    // BITCODE_T is UCS-2 (TU) only for R2007+ DWG input; pre-R2007 and DXF/JSON
+    // keep code-page TV bytes. Subclass reads must pass dwg so IS_FROM_TU_DWG
+    // can decide; without dwg prefer TV + bin (same as dictionary texts).
+    const bool is_tu = dwg ? IS_FROM_TU_DWG (dwg) : false;
     if (is_tu && strNE (f->type, "TF")) { /* not TF */
         BITCODE_TU wstr = *(BITCODE_TU*)((char*)_obj + f->offset);
         if (!wstr) {
@@ -293,6 +294,7 @@ emscripten::val dwg_dynapi_common_value_wrapper(
     emscripten::val result = emscripten::val::object();
     result.set("success", false); 
     result.set("data", *reinterpret_cast<BITCODE_BL*>(&((char *)_obj)[f->offset]));
+    return result;
   } else {
     const Dwg_Data *dwg = obj ? obj->parent : NULL;
     return get_obj_value(dwg, _obj, f);
@@ -307,7 +309,8 @@ emscripten::val dwg_dynapi_common_value_wrapper(
 emscripten::val dwg_dynapi_subclass_value_wrapper(
   uintptr_t raw_ptr,
   const std::string& subclass,
-  const std::string& fieldname) {
+  const std::string& fieldname,
+  uintptr_t dwg_ptr) {
   void* ptr = reinterpret_cast<void*>(raw_ptr);
   if (!ptr) {
     emscripten::val result = emscripten::val::object();
@@ -332,7 +335,9 @@ emscripten::val dwg_dynapi_subclass_value_wrapper(
     }
   }
 
-  return get_obj_value(NULL, ptr, f);
+  // dwg is required for BITCODE_T TU vs TV; callers pass the active Dwg_Data.
+  const Dwg_Data *dwg = reinterpret_cast<Dwg_Data *>(dwg_ptr);
+  return get_obj_value(dwg, ptr, f);
 }
 
 
