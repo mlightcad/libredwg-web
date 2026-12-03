@@ -82,6 +82,11 @@ export class LibreDwg {
 
   private wasmInstance!: MainModule
   private decoder?: TextDecoder
+  /**
+   * Dwg_Data currently being converted. Passed into subclass dynapi reads so
+   * BITCODE_T can distinguish R2007+ UCS-2 from code-page / DXF TV strings.
+   */
+  private activeDwg: Dwg_Data_Ptr = 0
 
   private constructor(wasmInstance: MainModule) {
     this.wasmInstance = wasmInstance
@@ -244,9 +249,7 @@ export class LibreDwg {
    * @returns Returns the converted DwgDatabase.
    */
   convert(data: Dwg_Data_Ptr) {
-    const codepage = this.dwg_get_codepage(data)
-    const encoding = dwgCodePageToEncoding(codepage)
-    this.decoder = new TextDecoder(encoding)
+    this.prepareStringDecoder(data)
     const converter = new LibreDwgConverter(this as unknown as LibreDwgEx)
     return converter.convert(data)
   }
@@ -259,14 +262,23 @@ export class LibreDwg {
    * @returns Returns the converted DwgDatabase and conversion statistics.
    */
   convertEx(data: Dwg_Data_Ptr) {
-    const codepage = this.dwg_get_codepage(data)
-    const encoding = dwgCodePageToEncoding(codepage)
-    this.decoder = new TextDecoder(encoding)
+    this.prepareStringDecoder(data)
     const converter = new LibreDwgConverter(this as unknown as LibreDwgEx)
     return {
       database: converter.convert(data),
       stats: converter.getConversionStats()
     }
+  }
+
+  /**
+   * Configures {@link decoder} from the drawing code page and records the
+   * active {@link Dwg_Data} for subclass dynapi string reads.
+   */
+  private prepareStringDecoder(data: Dwg_Data_Ptr) {
+    this.activeDwg = data
+    const codepage = this.dwg_get_codepage(data)
+    const encoding = dwgCodePageToEncoding(codepage)
+    this.decoder = new TextDecoder(encoding)
   }
 
   /**
@@ -286,6 +298,10 @@ export class LibreDwg {
   dwg_free(data: Dwg_Data_Ptr) {
     if (!data) {
       return
+    }
+    if (data === this.activeDwg) {
+      this.activeDwg = 0
+      this.decoder = undefined
     }
     try {
       this.wasmInstance.dwg_free(data)
@@ -1122,7 +1138,8 @@ export class LibreDwg {
     const value = this.wasmInstance.dwg_dynapi_subclass_value(
       obj,
       subclass,
-      field
+      field,
+      this.activeDwg
     ) as Dwg_Field_Value
     if (value.bin && this.decoder) {
       value.data = this.decoder.decode(value.bin)
