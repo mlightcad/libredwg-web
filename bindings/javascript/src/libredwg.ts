@@ -66,6 +66,9 @@ export { createModule }
 
 export type LibreDwgEx = LibreDwg & MainModule
 
+/** Dwg_Version_Type index of R_2007; mirrors include/dwg.h / IS_FROM_TU_DWG. */
+const DWG_VERSION_R2007 = dwgVersions.findIndex(v => v.type === 'r2007')
+
 export enum DwgThumbnailImageType {
   BMP = 2,
   WMF = 3,
@@ -273,12 +276,20 @@ export class LibreDwg {
   /**
    * Configures {@link decoder} from the drawing code page and records the
    * active {@link Dwg_Data} for subclass dynapi string reads.
+   *
+   * R2007+ DXF stores strings as UTF-8 (DXF spec) even when `$DWGCODEPAGE`
+   * still names a legacy ANSI page. R2007+ DWG uses UCS-2 (TU), so this
+   * decoder is unused for those TV→TU paths.
    */
   private prepareStringDecoder(data: Dwg_Data_Ptr) {
     this.activeDwg = data
-    const codepage = this.dwg_get_codepage(data)
-    const encoding = dwgCodePageToEncoding(codepage)
-    this.decoder = new TextDecoder(encoding)
+    // Match IS_FROM_TU_DWG: Dwg_Version_Type enum >= R_2007 (not $DWGCODEPAGE).
+    const versionType = this.wasmInstance.dwg_get_version_type(data)
+    const encoding =
+      DWG_VERSION_R2007 >= 0 && versionType >= DWG_VERSION_R2007
+        ? 'utf-8'
+        : dwgCodePageToEncoding(this.dwg_get_codepage(data))
+    this.decoder = new TextDecoder(encoding || 'utf-8')
   }
 
   /**
