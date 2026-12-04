@@ -1,16 +1,9 @@
 import { DwgEntity } from './entity.js'
 
-export interface DwgSolid3dEntity extends DwgEntity {
+/** ACIS modeler data shared by 3DSOLID and REGION entities. */
+export interface DwgModelerGeometryEntity extends DwgEntity {
   /**
-   * Entity type
-   */
-  type: '3DSOLID'
-  /**
-   * DXF subclass marker
-   */
-  subclassMarker: 'AcDb3dSolid'
-  /**
-   * Modeler format version number (currently = 1)
+   * Modeler format version: 1 for legacy SAT, 2 or later for binary SAB.
    */
   version?: number
   /**
@@ -26,7 +19,25 @@ export interface DwgSolid3dEntity extends DwgEntity {
    */
   data?: string
   /**
+   * Binary SAB data, copied from the DWG's WebAssembly memory.
+   */
+  sabBytes?: Uint8Array
+  /**
    * Soft-owner ID/handle to history object
    */
   historyObjectSoftId?: string
+}
+
+export interface DwgSolid3dEntity extends DwgModelerGeometryEntity {
+  /** Entity type. */
+  type: '3DSOLID'
+  /** DXF subclass marker. */
+  subclassMarker: 'AcDb3dSolid'
+}
+
+export interface DwgRegionEntity extends DwgModelerGeometryEntity {
+  /** Entity type. */
+  type: 'REGION'
+  /** DXF subclass marker. */
+  subclassMarker: 'AcDbModelerGeometry'
 }

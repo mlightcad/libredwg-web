@@ -1089,6 +1089,33 @@ export class LibreDwg {
   }
 
   /**
+   * Copies binary data from the current WASM heap into an owned buffer.
+   *
+   * @param pointer - Byte offset within the heap.
+   * @param length - Number of bytes to copy.
+   * @returns A copy that remains valid after the drawing is freed.
+   */
+  dwg_copy_bytes_from_heap(pointer: number, length: number): Uint8Array {
+    if (
+      !Number.isSafeInteger(pointer) ||
+      pointer < 0 ||
+      !Number.isSafeInteger(length) ||
+      length < 0
+    ) {
+      throw new RangeError('Invalid WASM heap byte range')
+    }
+
+    const heap = this.wasmInstance.HEAPU8
+    if (!(heap instanceof Uint8Array)) {
+      throw new Error('WASM heap access is unavailable; rebuild libredwg-web')
+    }
+    if (pointer > heap.length || length > heap.length - pointer) {
+      throw new RangeError('WASM heap byte range is out of bounds')
+    }
+    return heap.slice(pointer, pointer + length)
+  }
+
+  /**
    * Header field value getter. Used to get the field value of dwg/dxf header.
    * @group Dynamic API Methods
    * @param data Pointer to Dwg_Data instance.

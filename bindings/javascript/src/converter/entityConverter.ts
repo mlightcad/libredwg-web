@@ -63,6 +63,7 @@ import {
   DwgProxyOriginalDataFormat,
   DwgRadialDiameterDimensionEntity,
   DwgRayEntity,
+  DwgRegionEntity,
   DwgSectionEntity,
   DwgShapeEntity,
   DwgSolid3dEntity,
@@ -199,7 +200,9 @@ export class LibreEntityConverter {
       if (fixedtype == Dwg_Object_Type.DWG_TYPE_3DFACE) {
         return this.convert3dFace(entity_tio, commonAttrs)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_3DSOLID) {
-        return this.convert3dSolid(entity_tio, commonAttrs)
+        return this.convertModelerGeometry(entity_tio, commonAttrs, '3DSOLID')
+      } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_REGION) {
+        return this.convertModelerGeometry(entity_tio, commonAttrs, 'REGION')
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_ARC) {
         return this.convertArc(entity_tio, commonAttrs)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_ARCALIGNEDTEXT) {
@@ -321,14 +324,16 @@ export class LibreEntityConverter {
     }
   }
 
-  private convert3dSolid(
+  private convertModelerGeometry(
     entity: Dwg_Object_Entity_Ptr,
-    commonAttrs: DwgCommonAttributes
-  ): DwgSolid3dEntity {
+    commonAttrs: DwgCommonAttributes,
+    type: '3DSOLID' | 'REGION'
+  ): DwgSolid3dEntity | DwgRegionEntity {
     const libredwg = this.libredwg
     const version = libredwg.dwg_dynapi_entity_data<number>(entity, 'version')
     const satCache = libredwg.dwg_dynapi_entity_data<number>(entity, 'acis_empty')
-    const data = libredwg.dwg_dynapi_entity_data<string>(entity, 'acis_data')
+    const data = libredwg.dwg_dynapi_entity_data<number>(entity, 'acis_data')
+    const sabSize = libredwg.dwg_dynapi_entity_data<number>(entity, 'sab_size')
     const hasRevisionGuid = libredwg.dwg_dynapi_entity_data<number>(
       entity,
       'has_revision_guid'
@@ -336,18 +341,22 @@ export class LibreEntityConverter {
     const historyRef = libredwg.dwg_dynapi_entity_data<number>(entity, 'history_id')
     const historyObjectSoftId = libredwg.dwg_ref_get_id(historyRef)
 
-    const result: DwgSolid3dEntity = {
-      type: '3DSOLID',
-      subclassMarker: 'AcDb3dSolid',
-      ...commonAttrs
-    }
+    const result: DwgSolid3dEntity | DwgRegionEntity =
+      type === '3DSOLID'
+        ? { ...commonAttrs, type, subclassMarker: 'AcDb3dSolid' }
+        : { ...commonAttrs, type, subclassMarker: 'AcDbModelerGeometry' }
 
     if (version) {
       result.version = version
     }
     result.satCache = satCache
-    if (data) {
-      result.data = data
+    if ((version ?? 0) >= 2 && (data || sabSize > 0)) {
+      if (!data || !Number.isSafeInteger(sabSize) || sabSize <= 0) {
+        throw new RangeError(`Invalid ${type} SAB pointer or size`)
+      }
+      result.sabBytes = libredwg.dwg_copy_bytes_from_heap(data, sabSize)
+    } else if (data) {
+      result.data = libredwg.UTF8ToString(data)
     }
     if (hasRevisionGuid) {
       const guidOffset = libredwg.dwg_dynapi_entity_field_offset(entity, 'revision_guid')

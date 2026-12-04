@@ -135,7 +135,7 @@ const args = [
   'MODULARIZE=1',
   '-s',
   'EXPORT_NAME=createModule',
-  '-sEXPORTED_RUNTIME_METHODS=FS,ENV,ccall,cwrap,UTF8ToString,stringToNewUTF8,setValue',
+  '-sEXPORTED_RUNTIME_METHODS=FS,ENV,ccall,cwrap,UTF8ToString,stringToNewUTF8,setValue,HEAPU8',
   '--emit-tsd',
   path.join(buildDir, 'libredwg-web.d.ts')
 ]
