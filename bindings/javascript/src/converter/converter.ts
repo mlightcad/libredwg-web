@@ -26,6 +26,7 @@ import {
   DwgLayerIndexObject,
   DwgLayerTableEntry,
   DwgLayoutObject,
+  DwgLayoutPlotSettings,
   DwgLineTypeElement,
   DwgLTypeTableEntry,
   DwgMLeaderStyleObject,
@@ -1237,6 +1238,8 @@ export class LibreDwgConverter {
     // BITCODE_BL num_viewports; // r2004+
     // BITCODE_H *viewports;     // r2004+
 
+    const plotSettings = this.convertLayoutPlotSettings(item)
+
     return {
       ...commonAttrs,
       layoutName: layoutName,
@@ -1256,7 +1259,88 @@ export class LibreDwgConverter {
       viewportId: viewportId,
       namedUcsId: namedUcsId,
       // orthographicUcsId?: string;
-      shadePlotId: '' // TODO: Set the correct value
+      // LAYOUT has no top-level shadeplot; DXF 333 lives on plotsettings.
+      shadePlotId: plotSettings?.shadePlotId ?? '',
+      ...(plotSettings ? { plotSettings } : {})
+    }
+  }
+
+  /**
+   * Reads the embedded LAYOUT.plotsettings subclass (AcDbPlotSettings).
+   *
+   * LibreDWG field names vs AutoCAD DXF groups:
+   * - `printer_cfg_file` (DXF 1) → page setup name
+   * - `paper_size` (DXF 2) → PC3 / plot configuration name
+   * - `canonical_media_name` (DXF 4) → canonical media
+   * - `paper_width` / `paper_height` (DXF 44/45) are always millimetres
+   *
+   * Use `Dwg_Object_PLOTSETTINGS` (not bare `PLOTSETTINGS`): plotsettings is
+   * only in the entity field table; dynapi subclass lookup falls back to
+   * entity fields when the name starts with `Dwg_Object_`.
+   */
+  private convertLayoutPlotSettings(
+    item: Dwg_Object_Object_Ptr
+  ): DwgLayoutPlotSettings | undefined {
+    const libredwg = this.libredwg
+    const plotOffset = libredwg.dwg_dynapi_entity_field_offset(
+      item,
+      'plotsettings'
+    )
+    if (!(plotOffset > 0)) {
+      return undefined
+    }
+    const plotPtr = item + plotOffset
+    const plotVal = <T>(field: string) =>
+      libredwg.dwg_dynapi_subclass_data<T>(
+        plotPtr,
+        'Dwg_Object_PLOTSETTINGS',
+        field
+      )
+
+    const paperWidth = plotVal<number>('paper_width') ?? 0
+    const paperHeight = plotVal<number>('paper_height') ?? 0
+    const plotOrigin = plotVal<DwgPoint2D>('plot_origin')
+    const windowLl = plotVal<DwgPoint2D>('plot_window_ll')
+    const windowUr = plotVal<DwgPoint2D>('plot_window_ur')
+    const imageOrigin = plotVal<DwgPoint2D>('paper_image_origin')
+    const shadePlotRef = plotVal<number>('shadeplot')
+    const rotation = (plotVal<number>('plot_rotation_mode') ?? 0) as 0 | 1 | 2 | 3
+
+    return {
+      // DXF 1 / 2 naming in LibreDWG does not match the field labels.
+      pageSetupName: plotVal<string>('printer_cfg_file') ?? '',
+      configName: plotVal<string>('paper_size') ?? '',
+      paperSize: plotVal<string>('canonical_media_name') ?? '',
+      plotViewName: plotVal<string>('plotview_name') ?? '',
+      marginLeft: plotVal<number>('left_margin') ?? 0,
+      marginBottom: plotVal<number>('bottom_margin') ?? 0,
+      marginRight: plotVal<number>('right_margin') ?? 0,
+      marginTop: plotVal<number>('top_margin') ?? 0,
+      paperWidth,
+      paperHeight,
+      plotOriginX: plotOrigin?.x ?? 0,
+      plotOriginY: plotOrigin?.y ?? 0,
+      windowAreaXMin: windowLl?.x ?? 0,
+      windowAreaYMin: windowLl?.y ?? 0,
+      windowAreaXMax: windowUr?.x ?? 0,
+      windowAreaYMax: windowUr?.y ?? 0,
+      printScaleNominator: plotVal<number>('paper_units') ?? 1,
+      printScaleDenominator: plotVal<number>('drawing_units') ?? 1,
+      layoutFlag: plotVal<number>('plot_flags') ?? 0,
+      plotPaperUnit: plotVal<number>('plot_paper_unit') ?? 1,
+      plotRotation: rotation,
+      plotType: plotVal<number>('plot_type') ?? 5,
+      currentStyleSheet: plotVal<string>('stylesheet') ?? '',
+      standardScaleType: plotVal<number>('std_scale_type') ?? 0,
+      shadePlotMode: plotVal<number>('shadeplot_type') ?? 0,
+      shadePlotResolution: plotVal<number>('shadeplot_reslevel') ?? 0,
+      shadePlotCustomDPI: plotVal<number>('shadeplot_customdpi') ?? undefined,
+      scaleFactor: plotVal<number>('std_scale_factor') ?? 1,
+      imageOriginX: imageOrigin?.x ?? 0,
+      imageOriginY: imageOrigin?.y ?? 0,
+      shadePlotId: shadePlotRef
+        ? (libredwg.dwg_ref_get_id(shadePlotRef) ?? '')
+        : ''
     }
   }
 
