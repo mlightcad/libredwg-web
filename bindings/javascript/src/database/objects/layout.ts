@@ -1,5 +1,16 @@
 import { DwgPoint2D, DwgPoint3D } from '../common.js'
 import { DwgCommonObject } from './common.js'
+import type { DwgPlotSettingObject } from './plotSetting.js'
+
+/**
+ * Embedded AcDbPlotSettings on a LAYOUT (not a standalone PLOTSETTINGS object).
+ * Field names match {@link DwgPlotSettingObject}; LibreDWG stores them on
+ * `LAYOUT.plotsettings`.
+ */
+export type DwgLayoutPlotSettings = Omit<
+  DwgPlotSettingObject,
+  keyof DwgCommonObject
+>
 
 export interface DwgLayoutObject extends DwgCommonObject {
   layoutName: string
@@ -20,4 +31,6 @@ export interface DwgLayoutObject extends DwgCommonObject {
   namedUcsId?: string
   orthographicUcsId?: string
   shadePlotId: string
+  /** Page setup from the embedded LAYOUT.plotsettings subclass, when present. */
+  plotSettings?: DwgLayoutPlotSettings
 }
