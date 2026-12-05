@@ -833,13 +833,18 @@ export class LibreDwg {
   }
 
   /**
-   * Converts one C++ unsigned char array to one JavaScript number array.
+   * Converts one C++ unsigned char array to a JavaScript number array
+   * (embind wrapper). Prefer {@link dwg_copy_bytes_from_heap} for binary
+   * payloads that need an owned `Uint8Array`.
    * @group Array Methods
    * @param ptr Pointer to C++ unsigned char array.
    * @param size The size of C++ unsigned char array.
-   * @returns Returns one JavaScript number array from the specified C++ unsigned char array.
+   * @returns Byte values as a number array, or null when empty.
    */
-  dwg_ptr_to_unsigned_char_array(ptr: Dwg_Array_Ptr, size: number): number[] {
+  dwg_ptr_to_unsigned_char_array(
+    ptr: Dwg_Array_Ptr,
+    size: number
+  ): number[] | null {
     return this.wasmInstance.dwg_ptr_to_unsigned_char_array(ptr, size)
   }
 
@@ -1088,8 +1093,13 @@ export class LibreDwg {
     return this.dwg_dynapi_entity_value(obj, field).data as T
   }
 
+  /** Soft upper bound for ACIS SAB copies from untrusted DWGs. */
+  static readonly MAX_SAB_BYTES = 64 * 1024 * 1024
+
   /**
-   * Copies binary data from the current WASM heap into an owned buffer.
+   * Copies binary data from the WASM heap into an owned `Uint8Array` using
+   * the existing embind `dwg_ptr_to_unsigned_char_array` binding (no HEAPU8
+   * export / WASM rebuild required).
    *
    * @param pointer - Byte offset within the heap.
    * @param length - Number of bytes to copy.
@@ -1098,21 +1108,22 @@ export class LibreDwg {
   dwg_copy_bytes_from_heap(pointer: number, length: number): Uint8Array {
     if (
       !Number.isSafeInteger(pointer) ||
-      pointer < 0 ||
+      pointer <= 0 ||
       !Number.isSafeInteger(length) ||
-      length < 0
+      length <= 0
     ) {
       throw new RangeError('Invalid WASM heap byte range')
     }
-
-    const heap = this.wasmInstance.HEAPU8
-    if (!(heap instanceof Uint8Array)) {
-      throw new Error('WASM heap access is unavailable; rebuild libredwg-web')
+    if (length > LibreDwg.MAX_SAB_BYTES) {
+      throw new RangeError('WASM heap byte range exceeds maximum size')
     }
-    if (pointer > heap.length || length > heap.length - pointer) {
+
+    // The exported embind symbol is *_wrapper: uintptr_t + size -> number[].
+    const copied = this.dwg_ptr_to_unsigned_char_array(pointer, length)
+    if (!Array.isArray(copied) || copied.length !== length) {
       throw new RangeError('WASM heap byte range is out of bounds')
     }
-    return heap.slice(pointer, pointer + length)
+    return Uint8Array.from(copied)
   }
 
   /**

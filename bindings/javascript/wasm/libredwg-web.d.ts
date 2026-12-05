@@ -1,16 +1,16 @@
 // TypeScript bindings for emscripten-generated code.  Automatically generated at compile time.
 declare namespace RuntimeExports {
     namespace FS {
-        export let root: any;
-        export let mounts: any[];
+        export let root: null;
+        export let mounts: never[];
         export let devices: {};
-        export let streams: any[];
+        export let streams: never[];
         export let nextInode: number;
-        export let nameTable: any;
+        export let nameTable: null;
         export let currentPath: string;
         export let initialized: boolean;
         export let ignorePermissions: boolean;
-        export let filesystems: any;
+        export let filesystems: null;
         export let syncFSRequests: number;
         export { ErrnoError };
         export { FSStream };
@@ -132,18 +132,18 @@ declare namespace RuntimeExports {
             isRoot: boolean;
             exists: boolean;
             error: number;
-            name: any;
-            path: any;
-            object: any;
+            name: null;
+            path: null;
+            object: null;
             parentExists: boolean;
-            parentPath: any;
-            parentObject: any;
+            parentPath: null;
+            parentObject: null;
         };
         export function createPath(parent: any, path: any, canRead: any, canWrite: any): any;
         export function createFile(parent: any, name: any, properties: any, canRead: any, canWrite: any): any;
         export function createDataFile(parent: any, name: any, data: any, canRead: any, canWrite: any, canOwn: any): void;
         export function createDevice(parent: any, name: any, input: any, output: any): any;
-        export function forceLoadFile(obj: any): boolean;
+        export function forceLoadFile(obj: any): true | undefined;
         export function createLazyFile(parent: any, name: any, url: any, canRead: any, canWrite: any): any;
     }
     let ENV: {};
@@ -153,13 +153,13 @@ declare namespace RuntimeExports {
      * @param {Array=} args
      * @param {Object=} opts
      */
-    function ccall(ident: any, returnType?: (string | null) | undefined, argTypes?: any[] | undefined, args?: any[] | undefined, opts?: any | undefined): any;
+    function ccall(ident: any, returnType?: (string | null) | undefined, argTypes?: any[] | undefined, args?: any[] | undefined, opts?: Object | undefined): any;
     /**
      * @param {string=} returnType
      * @param {Array=} argTypes
      * @param {Object=} opts
      */
-    function cwrap(ident: any, returnType?: string | undefined, argTypes?: any[] | undefined, opts?: any | undefined): any;
+    function cwrap(ident: any, returnType?: string | undefined, argTypes?: any[] | undefined, opts?: Object | undefined): any;
     /**
      * Given a pointer 'ptr' to a null-terminated UTF8-encoded string in the
      * emscripten HEAP, returns a copy of that string as a Javascript String object.
@@ -181,7 +181,6 @@ declare namespace RuntimeExports {
      * @param {string} type
      */
     function setValue(ptr: number, value: number, type?: string): void;
-    let HEAPU8: Uint8Array;
 }
 declare class ErrnoError {
     constructor(errno: any);
@@ -207,7 +206,7 @@ declare class FSNode {
     stream_ops: {};
     readMode: number;
     writeMode: number;
-    mounted: any;
+    mounted: null;
     parent: any;
     mount: any;
     id: number;

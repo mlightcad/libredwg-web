@@ -7,7 +7,8 @@ export interface DwgModelerGeometryEntity extends DwgEntity {
    */
   version?: number
   /**
-   * SAT cache flag (group 290, R2013+)
+   * SAT cache flag (group 290, R2013+). Reflects the on-disk flag only;
+   * use `sabBytes` / `data` for geometry payload.
    */
   satCache?: number
   /**
@@ -15,11 +16,11 @@ export interface DwgModelerGeometryEntity extends DwgEntity {
    */
   guid?: string
   /**
-   * Proprietary ACIS/SAT data
+   * Legacy text ACIS/SAT data (modeler version 1).
    */
   data?: string
   /**
-   * Binary SAB data, copied from the DWG's WebAssembly memory.
+   * Binary SAB data (modeler version 2+), owned copy from WASM memory.
    */
   sabBytes?: Uint8Array
   /**

@@ -12,26 +12,35 @@ const sabBytes = new Uint8Array([
   0x11
 ])
 
-test('copies SAB bytes from WASM memory without truncating at NUL', () => {
+test('copies SAB bytes via embind without truncating at NUL', () => {
   const libredwg = Object.create(LibreDwg.prototype)
+  const heap = [0xaa, ...sabBytes, 0xbb]
   libredwg.wasmInstance = {
-    HEAPU8: new Uint8Array([0xaa, ...sabBytes, 0xbb])
+    // Matches the exported embind *_wrapper: number[] of byte values.
+    dwg_ptr_to_unsigned_char_array: (pointer, length) =>
+      heap.slice(pointer, pointer + length)
   }
 
   const copied = libredwg.dwg_copy_bytes_from_heap(1, sabBytes.length)
 
   assert.deepEqual(copied, sabBytes)
-  assert.notEqual(copied.buffer, libredwg.wasmInstance.HEAPU8.buffer)
-  libredwg.wasmInstance.HEAPU8[2] ^= 0xff
+  heap[2] ^= 0xff
   assert.deepEqual(copied, sabBytes)
 })
 
 test('rejects invalid WASM heap byte ranges', () => {
   const libredwg = Object.create(LibreDwg.prototype)
-  libredwg.wasmInstance = { HEAPU8: new Uint8Array([1, 2, 3]) }
+  libredwg.wasmInstance = {
+    dwg_ptr_to_unsigned_char_array: () => null
+  }
 
   assert.throws(() => libredwg.dwg_copy_bytes_from_heap(2, 2), RangeError)
   assert.throws(() => libredwg.dwg_copy_bytes_from_heap(-1, 1), RangeError)
+  assert.throws(() => libredwg.dwg_copy_bytes_from_heap(0, 1), RangeError)
+  assert.throws(
+    () => libredwg.dwg_copy_bytes_from_heap(1, LibreDwg.MAX_SAB_BYTES + 1),
+    RangeError
+  )
 })
 
 test('converts 3DSOLID SAB pointers to owned bytes', async () => {
@@ -104,7 +113,39 @@ test('converts legacy 3DSOLID SAT pointers to text', async () => {
   assert.equal(solid?.sabBytes, undefined)
 })
 
-test('rejects a 3DSOLID with an incomplete SAB pointer and length', async () => {
+test('prefers SAB when sab_size is set even if version is missing', async () => {
+  const { LibreEntityConverter } = await import(
+    '../lib/converter/entityConverter.js'
+  )
+  const values = {
+    version: 0,
+    acis_empty: 0,
+    acis_data: 128,
+    sab_size: sabBytes.length,
+    has_revision_guid: 0,
+    history_id: 0
+  }
+  const libredwg = {
+    dwg_object_to_entity: () => 1,
+    dwg_object_to_entity_tio: () => 2,
+    dwg_object_get_fixedtype: () => 38,
+    dwg_dynapi_entity_data: (_entity, field) => values[field],
+    dwg_dynapi_entity_field_offset: () => -1,
+    dwg_ref_get_id: () => undefined,
+    dwg_copy_bytes_from_heap: () => sabBytes.slice(),
+    UTF8ToString: () => {
+      throw new Error('should not decode binary SAB as UTF-8')
+    }
+  }
+  const converter = new LibreEntityConverter(libredwg)
+  converter.getCommonAttrs = () => ({ handle: 'SOLID4', layer: '0' })
+
+  const solid = converter.convert(1)
+  assert.deepEqual(solid?.sabBytes, sabBytes)
+  assert.equal(solid?.data, undefined)
+})
+
+test('keeps converting when a 3DSOLID SAB pointer is incomplete', async () => {
   const { LibreEntityConverter } = await import(
     '../lib/converter/entityConverter.js'
   )
@@ -125,7 +166,11 @@ test('rejects a 3DSOLID with an incomplete SAB pointer and length', async () => 
   }
   const converter = new LibreEntityConverter(libredwg)
   converter.getCommonAttrs = () => ({ handle: 'SOLID3', layer: '0' })
-  assert.throws(() => converter.convert(1), RangeError)
+
+  const solid = converter.convert(1)
+  assert.equal(solid?.type, '3DSOLID')
+  assert.equal(solid?.sabBytes, undefined)
+  assert.equal(solid?.data, undefined)
 })
 
 test('converts REGION SAB and legacy SAT payloads', async () => {
@@ -177,7 +222,10 @@ test('converts REGION SAB and legacy SAT payloads', async () => {
   values.version = 2
   values.sab_size = 10
   values.acis_data = 0
-  assert.throws(() => converter.convert(1), RangeError)
+  const broken = converter.convert(1)
+  assert.equal(broken?.type, 'REGION')
+  assert.equal(broken?.sabBytes, undefined)
+  assert.equal(broken?.data, undefined)
 })
 
 test('retains the two real REGION SAB payloads after freeing their DWG', async () => {
@@ -207,10 +255,6 @@ test('retains the two real REGION SAB payloads after freeing their DWG', async (
   }
   for (let i = 0; i < regions.length; i++) {
     assert.deepEqual(regions[i].sabBytes, copies[i])
-    assert.notEqual(
-      regions[i].sabBytes.buffer,
-      libredwg.wasmInstance.HEAPU8.buffer
-    )
   }
 })
 

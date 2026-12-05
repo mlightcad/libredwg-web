@@ -349,12 +349,20 @@ export class LibreEntityConverter {
     if (version) {
       result.version = version
     }
+    // DXF 290 / acis_empty: on-disk cache flag only; sabBytes/data are authoritative.
     result.satCache = satCache
-    if ((version ?? 0) >= 2 && (data || sabSize > 0)) {
-      if (!data || !Number.isSafeInteger(sabSize) || sabSize <= 0) {
-        throw new RangeError(`Invalid ${type} SAB pointer or size`)
+    const hasSabSize = Number.isSafeInteger(sabSize) && sabSize > 0
+    // Prefer binary SAB when sab_size is present, even if version is missing/0.
+    const preferSab = hasSabSize || (version ?? 0) >= 2
+    if (preferSab && (data || hasSabSize)) {
+      try {
+        if (!data || !hasSabSize) {
+          throw new RangeError(`Invalid ${type} SAB pointer or size`)
+        }
+        result.sabBytes = libredwg.dwg_copy_bytes_from_heap(data, sabSize)
+      } catch (err) {
+        console.warn(`Malformed ${type} SAB data, handle:`, commonAttrs.handle, err)
       }
-      result.sabBytes = libredwg.dwg_copy_bytes_from_heap(data, sabSize)
     } else if (data) {
       result.data = libredwg.UTF8ToString(data)
     }
