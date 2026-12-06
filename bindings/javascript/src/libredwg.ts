@@ -1619,6 +1619,16 @@ export class LibreDwg {
   }
 
   /**
+   * Returns an owned copy of the object's handle-associated AcDs record.
+   * @param ptr Pointer to the DWG object.
+   * @returns Binary data, or null if no payload is available.
+   */
+  dwg_object_get_acds_sab(ptr: Dwg_Object_Ptr): Uint8Array | null {
+    const record = this.wasmInstance.dwg_object_get_acds_sab(ptr)
+    return record ? this.dwg_copy_bytes_from_heap(record.pointer, record.size) : null
+  }
+
+  /**
    * Returns the control mesh of one subdivision mesh (Dwg_Entity_MESH).
    * @group Dwg_Entity_MESH Methods
    * @param ptr Pointer to one Dwg_Object (not Dwg_Entity_MESH) instance.

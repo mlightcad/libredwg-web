@@ -42,3 +42,11 @@ export interface DwgRegionEntity extends DwgModelerGeometryEntity {
   /** DXF subclass marker. */
   subclassMarker: 'AcDbModelerGeometry'
 }
+
+/** Generic ACIS SURFACE entity. */
+export interface DwgSurfaceEntity extends DwgModelerGeometryEntity {
+  /** Entity type. */
+  type: 'SURFACE'
+  /** DXF subclass marker. */
+  subclassMarker: 'AcDbSurface'
+}

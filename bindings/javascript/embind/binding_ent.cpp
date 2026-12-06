@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <cstring>
 #include <emscripten/bind.h>
 #include <string>
 #include <vector>
@@ -16,6 +17,24 @@ extern "C" {
 
 
 using namespace emscripten;
+
+emscripten::val dwg_object_get_acds_sab_wrapper(Dwg_Object_Ptr obj_ptr) {
+  const Dwg_Object* obj = reinterpret_cast<const Dwg_Object*>(obj_ptr);
+  if (!obj || !obj->parent) return emscripten::val::null();
+  const Dwg_Data* dwg = obj->parent;
+  for (BITCODE_BL i = dwg->acds.num_records; dwg->acds.records && i > 0; --i) {
+    const Dwg_AcDs_Record* record = &dwg->acds.records[i - 1];
+    if (record->handle != obj->handle.value || !record->data ||
+        !((record->size >= 15 && std::memcmp(record->data, "ACIS BinaryFile", 15) == 0) ||
+          (record->size >= 14 && std::memcmp(record->data, "ASM BinaryFile", 14) == 0)))
+      continue;
+    emscripten::val result = emscripten::val::object();
+    result.set("pointer", reinterpret_cast<uintptr_t>(record->data));
+    result.set("size", record->size);
+    return result;
+  }
+  return emscripten::val::null();
+}
 
 uintptr_t dwg_entity_owner_wrapper(Dwg_Object_Entity_Ptr ent_ptr) {
   const void * ent = reinterpret_cast<const void *>(ent_ptr);
@@ -623,6 +642,7 @@ emscripten::val dwg_entity_insert_get_attribs_wrapper(Dwg_Object_Entity_Ptr obj_
 }
 
 EMSCRIPTEN_BINDINGS(libredwg_dwg_entity) {
+  DEFINE_FUNC(dwg_object_get_acds_sab);
   DEFINE_FUNC(dwg_entity_owner);
   DEFINE_FUNC(dwg_entity_polyline_2d_get_numpoints);
   DEFINE_FUNC(dwg_entity_polyline_2d_get_points);

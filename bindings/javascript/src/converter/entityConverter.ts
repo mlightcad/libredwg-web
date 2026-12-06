@@ -70,6 +70,7 @@ import {
   DwgSolidEntity,
   DwgSplineEdge,
   DwgSplineEntity,
+  DwgSurfaceEntity,
   DwgTableCell,
   DwgTableEntity,
   DwgTextBase,
@@ -296,6 +297,20 @@ export class LibreEntityConverter {
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_XLINE) {
         return this.convertXline(entity_tio, commonAttrs)
       } else if (fixedtype === Dwg_Object_Type.DWG_TYPE_UNKNOWN_ENT) {
+        if (this.getOriginalDxfName(libredwg.dwg_object_get_type(object_ptr)) === 'SURFACE') {
+          const sabBytes = libredwg.dwg_object_get_acds_sab(object_ptr)
+          if (!sabBytes) {
+            console.warn('Missing SURFACE AcDs payload, handle:', commonAttrs.handle)
+          }
+          const surface: DwgSurfaceEntity = {
+            ...commonAttrs,
+            type: 'SURFACE',
+            subclassMarker: 'AcDbSurface',
+            version: 2,
+            ...(sabBytes ? { sabBytes } : {})
+          }
+          return surface
+        }
         this.unknownEntityCount++
       }
     }
