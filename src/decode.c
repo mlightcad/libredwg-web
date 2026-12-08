@@ -1501,9 +1501,11 @@ read_R2004_section_map (Bit_Chain *restrict dat, Dwg_Data *restrict dwg)
   dwg->header.num_sections = 0;
   dwg->header.section = 0;
 
-  // decompressed data
+  // decompressed data. A compressed byte expands to at most 255 bytes
   if (dec.size > 0xff000000 || // 4Gb. max_decomp_size = 0x144400
-      sec.size > dat->size)
+      (uint64_t)dec.size
+          > 0x100 * (uint64_t)dwg->fhdr.r2004_header.comp_data_size + 0x400
+      || sec.size > dat->size)
     {
       LOG_ERROR ("Invalid r2004_header.decomp_data_size %" PRIuSIZE, dec.size);
       dwg->fhdr.r2004_header.decomp_data_size
@@ -1740,9 +1742,11 @@ read_R2004_section_info (Bit_Chain *restrict dat, Dwg_Data *restrict dwg,
   BITCODE_BL i, j;
   int error;
 
-  if (decomp_data_size > 0x2f000000 && // 790Mb
-      ((uint64_t)decomp_data_size > 8 * (uint64_t)comp_data_size
-       || comp_data_size > dat->size))
+  // a compressed byte expands to at most 255 bytes
+  if ((uint64_t)decomp_data_size > 0x100 * (uint64_t)comp_data_size + 0x400
+      || (decomp_data_size > 0x2f000000 && // 790Mb
+          ((uint64_t)decomp_data_size > 8 * (uint64_t)comp_data_size
+           || comp_data_size > dat->size)))
     {
       LOG_ERROR ("Invalid r2004_header.decomp_data_size %" PRIu32,
                  decomp_data_size);
@@ -1789,8 +1793,8 @@ read_R2004_section_info (Bit_Chain *restrict dat, Dwg_Data *restrict dwg,
   }
   assert (dec.byte == 20);
 
-  if (dwg->header.section_infohdr.num_desc
-      > 0xc0000000 / sizeof (Dwg_Section_Info))
+  // each needs 96 bytes of the data
+  if (dwg->header.section_infohdr.num_desc > (dec.size - 20) / 96)
     {
       LOG_ERROR ("Illegal num_desc");
       free (dec.chain);
