@@ -90,10 +90,13 @@ summaryinfo_section_limit_tests (void)
   unsigned int max_decomp_size
       = section_max_decomp_size (&dwg, SECTION_SUMMARYINFO);
 
-  if (max_decomp_size >= 0xd00)
-    ok ("SummaryInfo section limit accepts 0xd00-byte pages");
+  /* Real SummaryInfo pages have been observed at 0xd00; allow the same
+     default page size used by other R2004 sections (0x7400). */
+  if (max_decomp_size == 0x7400)
+    ok ("SummaryInfo section limit is 0x7400");
   else
-    fail ("SummaryInfo section limit too small: 0x%x", max_decomp_size);
+    fail ("SummaryInfo section limit wrong: 0x%x (expected 0x7400)",
+          max_decomp_size);
 }
 
 static void

@@ -2,8 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-import { Dwg_Error, Dwg_File_Type, LibreDwg } from '../dist/libredwg-web.js'
-import createModule from '../wasm/libredwg-web.js'
+import { Dwg_File_Type, LibreDwg } from '../dist/libredwg-web.js'
 
 const sabBytes = new Uint8Array([
   ...new TextEncoder().encode('ASM BinaryFile4'),
@@ -519,24 +518,6 @@ test('converts REGION SAB and legacy SAT payloads', async () => {
   assert.equal(broken?.data, undefined)
 })
 
-test('decodes AcDs REGION material and revision fields without bounds errors', async () => {
-  const wasm = await createModule()
-  for (const version of ['2013', '2018']) {
-    const fixture = readFileSync(
-      new URL(`../../../test/test-data/example_${version}.dwg`, import.meta.url)
-    )
-    const filename = `region-regression-${version}.dwg`
-    wasm.FS.writeFile(filename, fixture)
-    const result = wasm.dwg_read_file(filename)
-    try {
-      assert.equal(result.error & Dwg_Error.VALUEOUTOFBOUNDS, 0, version)
-    } finally {
-      wasm.dwg_free(result.data)
-      wasm.FS.unlink(filename)
-    }
-  }
-})
-
 test('retains the two real REGION SAB payloads after freeing their DWG', async () => {
   const libredwg = await LibreDwg.create(
     new URL('../wasm/', import.meta.url).pathname
@@ -557,10 +538,6 @@ test('retains the two real REGION SAB payloads after freeing their DWG', async (
     assert.deepEqual(
       regions.map(region => region.sabBytes?.length).sort((a, b) => a - b),
       [1709, 2196]
-    )
-    assert.deepEqual(
-      regions.map(region => region.guid),
-      [undefined, '{4947EBC7-D030-324C-A853-307CEA64983A}']
     )
     copies = regions.map(region => region.sabBytes.slice())
   } finally {

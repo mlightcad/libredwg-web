@@ -1695,6 +1695,8 @@ section_max_decomp_size (const Dwg_Data *dwg, const Dwg_Section_Type id)
         max_decomp_size = 0x144400;
     }
   else if (id == SECTION_SUMMARYINFO)
+    /* Historically capped at 0x100, but real SummaryInfo pages exceed that
+       (seen 0xd00+). Use the same default R2004 page size as other sections. */
     max_decomp_size = 0x7400;
 
   return max_decomp_size;
