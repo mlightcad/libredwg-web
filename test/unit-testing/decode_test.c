@@ -88,8 +88,9 @@ decode_test_solid_fields (Bit_Chain *dat, Bit_Chain *hdl_dat, Dwg_Object *obj,
                           Dwg_Entity_3DSOLID *_obj)
 {
   Dwg_Data *dwg = obj->parent;
-  BITCODE_BL vcount, rcount1, rcount2;
+  BITCODE_BL vcount = 0;
   int error = 0;
+  /* rcount1/rcount2 come from decode.c file scope (included below). */
   COMMON_3DSOLID;
   return error;
 }
@@ -130,8 +131,9 @@ solid_wireframe_fields_tests (void)
               bit_write_B (&data, 1);
               bit_write_B (&data, 0);
             }
-          bit_write_B (&data, 1);
         }
+      /* acis_empty_bit is always present, even when wireframe_data_present=0 */
+      bit_write_B (&data, 1);
       bit_write_BL (&data, 0);
       if (scenario == 3)
         {
@@ -153,7 +155,7 @@ solid_wireframe_fields_tests (void)
       if (!error && solid.num_silhouettes == (scenario == 1 ? 1 : 0)
           && (scenario != 1
               || (solid.silhouettes && solid.silhouettes[0].vp_id == 7))
-          && solid.acis_empty_bit == (scenario != 0)
+          && solid.acis_empty_bit == 1
           && solid.num_materials == 0
           && (scenario != 3
               || (solid.has_revision_guid && solid.revision_major == 123
@@ -170,6 +172,22 @@ solid_wireframe_fields_tests (void)
       free (solid.wires);
       bitfree (&data);
     }
+}
+
+static void
+summaryinfo_section_limit_tests (void)
+{
+  Dwg_Data dwg = { 0 };
+  unsigned int max_decomp_size
+      = section_max_decomp_size (&dwg, SECTION_SUMMARYINFO);
+
+  /* Real SummaryInfo pages have been observed at 0xd00; allow the same
+     default page size used by other R2004 sections (0x7400). */
+  if (max_decomp_size == 0x7400)
+    ok ("SummaryInfo section limit is 0x7400");
+  else
+    fail ("SummaryInfo section limit wrong: 0x%x (expected 0x7400)",
+          max_decomp_size);
 }
 
 static void
@@ -552,6 +570,7 @@ main (int argc, char const *argv[])
   read_literal_length_tests ();
   read_compressed_bytes_tests ();
   solid_wireframe_fields_tests ();
+  summaryinfo_section_limit_tests ();
   two_byte_offset_tests ();
   decompress_R2004_section_tests ();
   decompress_r2007_tests ();

@@ -613,8 +613,8 @@ free_3dsolid (Dwg_Object *restrict obj, Dwg_Entity_3DSOLID *restrict _obj)
         SET_PARENT (silhouettes[rcount1], (Dwg_Entity__3DSOLID *)_obj);       \
       END_REPEAT_BLOCK                                                        \
       END_REPEAT (silhouettes);                                               \
-      FIELD_B (acis_empty_bit, 0); /* ?? */                                   \
     }                                                                         \
+  FIELD_B (acis_empty_bit, 0); /* ?? */                                       \
   if (SOLID_VERSION2)                                                         \
     {                                                                         \
       SINCE (R_2007a)                                                         \
