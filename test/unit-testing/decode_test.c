@@ -84,6 +84,22 @@ read_compressed_bytes_tests (void)
 }
 
 static void
+summaryinfo_section_limit_tests (void)
+{
+  Dwg_Data dwg = { 0 };
+  unsigned int max_decomp_size
+      = section_max_decomp_size (&dwg, SECTION_SUMMARYINFO);
+
+  /* Real SummaryInfo pages have been observed at 0xd00; allow the same
+     default page size used by other R2004 sections (0x7400). */
+  if (max_decomp_size == 0x7400)
+    ok ("SummaryInfo section limit is 0x7400");
+  else
+    fail ("SummaryInfo section limit wrong: 0x%x (expected 0x7400)",
+          max_decomp_size);
+}
+
+static void
 two_byte_offset_tests (void)
 {
   struct _test
@@ -462,6 +478,7 @@ main (int argc, char const *argv[])
 
   read_literal_length_tests ();
   read_compressed_bytes_tests ();
+  summaryinfo_section_limit_tests ();
   two_byte_offset_tests ();
   decompress_R2004_section_tests ();
   decompress_r2007_tests ();

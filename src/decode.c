@@ -1695,7 +1695,9 @@ section_max_decomp_size (const Dwg_Data *dwg, const Dwg_Section_Type id)
         max_decomp_size = 0x144400;
     }
   else if (id == SECTION_SUMMARYINFO)
-    max_decomp_size = 0x100;
+    /* Historically capped at 0x100, but real SummaryInfo pages exceed that
+       (seen 0xd00+). Use the same default R2004 page size as other sections. */
+    max_decomp_size = 0x7400;
 
   return max_decomp_size;
 }
@@ -2743,7 +2745,7 @@ static int
 read_2004_section_summary (Bit_Chain *restrict dat, Dwg_Data *restrict dwg)
 {
   Bit_Chain old_dat, sec_dat = { 0 };
-  // not compressed, page size: 0x100
+  // not compressed; the SummaryInfo page can exceed 0x100 bytes.
   int error = read_2004_compressed_section (dat, dwg, &sec_dat,
                                             SECTION_SUMMARYINFO); // always 9
   if (error >= DWG_ERR_CRITICAL || !sec_dat.chain)
