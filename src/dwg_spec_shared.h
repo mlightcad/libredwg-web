@@ -615,7 +615,7 @@ free_3dsolid (Dwg_Object *restrict obj, Dwg_Entity_3DSOLID *restrict _obj)
         }                                                                     \
     }                                                                         \
   FIELD_B (acis_empty_bit, 0); /* ?? */                                       \
-  if (SOLID_VERSION2)                                                         \
+  if (SOLID_VERSION2 && !obj->tio.entity->has_ds_data)                        \
     {                                                                         \
       SINCE (R_2007a)                                                         \
       {                                                                       \
