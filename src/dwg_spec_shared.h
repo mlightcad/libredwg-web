@@ -588,33 +588,33 @@ free_3dsolid (Dwg_Object *restrict obj, Dwg_Entity_3DSOLID *restrict _obj)
             SET_PARENT (wires[rcount1], (Dwg_Entity__3DSOLID *)_obj);         \
           END_REPEAT_BLOCK                                                    \
           END_REPEAT (wires);                                                 \
-          FIELD_BL (num_silhouettes, 0);                                      \
-          REPEAT (num_silhouettes, silhouettes, Dwg_3DSOLID_silhouette)       \
-          REPEAT_BLOCK                                                        \
-            SUB_FIELD_BL (silhouettes[rcount1], vp_id, 0);                    \
-            SUB_FIELD_3BD (silhouettes[rcount1], vp_target, 0); /* ?? */      \
-            SUB_FIELD_3BD (silhouettes[rcount1], vp_dir_from_target, 0);      \
-            SUB_FIELD_3BD (silhouettes[rcount1], vp_up_dir, 0);               \
-            SUB_FIELD_B (silhouettes[rcount1], vp_perspective, 0);            \
-            SUB_FIELD_B (silhouettes[rcount1], has_wires, 0);                 \
-            if (_obj->silhouettes[rcount1].has_wires)                         \
-              {                                                               \
-                SUB_FIELD_BL (silhouettes[rcount1], num_wires, 0);            \
-                REPEAT2 (silhouettes[rcount1].num_wires,                      \
-                         silhouettes[rcount1].wires, Dwg_3DSOLID_wire)        \
-                REPEAT_BLOCK                                                  \
-                  WIRESTRUCT_fields (silhouettes[rcount1].wires[rcount2])     \
-                  SET_PARENT (silhouettes[rcount1].wires[rcount2],            \
-                              (Dwg_Entity__3DSOLID *)_obj);                   \
-                END_REPEAT_BLOCK                                              \
-                END_REPEAT (silhouettes[rcount1].wires);                      \
-              }                                                               \
-            SET_PARENT (silhouettes[rcount1], (Dwg_Entity__3DSOLID *)_obj);   \
-          END_REPEAT_BLOCK                                                    \
-          END_REPEAT (silhouettes);                                           \
         }                                                                     \
+      FIELD_BL (num_silhouettes, 0);                                          \
+      REPEAT (num_silhouettes, silhouettes, Dwg_3DSOLID_silhouette)           \
+      REPEAT_BLOCK                                                            \
+        SUB_FIELD_BL (silhouettes[rcount1], vp_id, 0);                        \
+        SUB_FIELD_3BD (silhouettes[rcount1], vp_target, 0); /* ?? */          \
+        SUB_FIELD_3BD (silhouettes[rcount1], vp_dir_from_target, 0);          \
+        SUB_FIELD_3BD (silhouettes[rcount1], vp_up_dir, 0);                   \
+        SUB_FIELD_B (silhouettes[rcount1], vp_perspective, 0);                 \
+        SUB_FIELD_B (silhouettes[rcount1], has_wires, 0);                     \
+        if (_obj->silhouettes[rcount1].has_wires)                             \
+          {                                                                   \
+            SUB_FIELD_BL (silhouettes[rcount1], num_wires, 0);                \
+            REPEAT2 (silhouettes[rcount1].num_wires,                          \
+                     silhouettes[rcount1].wires, Dwg_3DSOLID_wire)            \
+            REPEAT_BLOCK                                                      \
+              WIRESTRUCT_fields (silhouettes[rcount1].wires[rcount2])         \
+              SET_PARENT (silhouettes[rcount1].wires[rcount2],                \
+                          (Dwg_Entity__3DSOLID *)_obj);                       \
+            END_REPEAT_BLOCK                                                  \
+            END_REPEAT (silhouettes[rcount1].wires);                          \
+          }                                                                   \
+        SET_PARENT (silhouettes[rcount1], (Dwg_Entity__3DSOLID *)_obj);       \
+      END_REPEAT_BLOCK                                                        \
+      END_REPEAT (silhouettes);                                               \
+      FIELD_B (acis_empty_bit, 0); /* ?? */                                   \
     }                                                                         \
-  FIELD_B (acis_empty_bit, 0); /* ?? */                                       \
   if (SOLID_VERSION2)                                                         \
     {                                                                         \
       SINCE (R_2007a)                                                         \

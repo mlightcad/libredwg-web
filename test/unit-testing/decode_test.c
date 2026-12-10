@@ -83,6 +83,95 @@ read_compressed_bytes_tests (void)
     }
 }
 
+static int
+decode_test_solid_fields (Bit_Chain *dat, Bit_Chain *hdl_dat, Dwg_Object *obj,
+                          Dwg_Entity_3DSOLID *_obj)
+{
+  Dwg_Data *dwg = obj->parent;
+  BITCODE_BL vcount, rcount1, rcount2;
+  int error = 0;
+  COMMON_3DSOLID;
+  return error;
+}
+
+static void
+solid_wireframe_fields_tests (void)
+{
+  const char *names[] = { "without wireframe", "silhouette without isolines",
+                          "with isolines", "2018 revision after silhouette" };
+  int scenario;
+
+  for (scenario = 0; scenario < 4; scenario++)
+    {
+      Bit_Chain data = { 0 };
+      Bit_Chain handles = { 0 };
+      Dwg_Data dwg = { 0 };
+      Dwg_Object obj = { 0 };
+      Dwg_Entity_3DSOLID solid = { 0 };
+      size_t end;
+      int error, i;
+
+      bitprepare (&data, 64);
+      data.version = data.from_version = scenario == 3 ? R_2018 : R_2007;
+      bit_write_B (&data, scenario != 0);
+      if (scenario != 0)
+        {
+          bit_write_B (&data, 0);
+          bit_write_BL (&data, 0);
+          bit_write_B (&data, scenario == 2);
+          if (scenario == 2)
+            bit_write_BL (&data, 0);
+          bit_write_BL (&data, scenario == 1 ? 1 : 0);
+          if (scenario == 1)
+            {
+              bit_write_BL (&data, 7);
+              for (i = 0; i < 9; i++)
+                bit_write_BD (&data, 0.0);
+              bit_write_B (&data, 1);
+              bit_write_B (&data, 0);
+            }
+          bit_write_B (&data, 1);
+        }
+      bit_write_BL (&data, 0);
+      if (scenario == 3)
+        {
+          bit_write_B (&data, 1);
+          bit_write_BL (&data, 123);
+          bit_write_BS (&data, 45);
+          bit_write_BS (&data, 67);
+          for (i = 0; i < 8; i++)
+            bit_write_RC (&data, i);
+          bit_write_BL (&data, 0);
+        }
+      end = bit_position (&data);
+      bit_write_BL (&data, 23);
+      bit_set_position (&data, 0);
+      obj.parent = &dwg;
+      obj.name = obj.dxfname = (char *)"3DSOLID";
+      solid.version = 2;
+      error = decode_test_solid_fields (&data, &handles, &obj, &solid);
+      if (!error && solid.num_silhouettes == (scenario == 1 ? 1 : 0)
+          && (scenario != 1
+              || (solid.silhouettes && solid.silhouettes[0].vp_id == 7))
+          && solid.acis_empty_bit == (scenario != 0)
+          && solid.num_materials == 0
+          && (scenario != 3
+              || (solid.has_revision_guid && solid.revision_major == 123
+                  && solid.revision_minor1 == 45 && solid.revision_minor2 == 67
+                  && solid.revision_bytes[7] == 7))
+          && bit_position (&data) == end
+          && bit_read_BL (&data) == 23)
+        ok ("3DSOLID wireframe fields: %s", names[scenario]);
+      else
+        fail ("3DSOLID wireframe fields: %s (error %d)", names[scenario],
+              error);
+      free (solid.silhouettes);
+      free (solid.materials);
+      free (solid.wires);
+      bitfree (&data);
+    }
+}
+
 static void
 two_byte_offset_tests (void)
 {
@@ -462,6 +551,7 @@ main (int argc, char const *argv[])
 
   read_literal_length_tests ();
   read_compressed_bytes_tests ();
+  solid_wireframe_fields_tests ();
   two_byte_offset_tests ();
   decompress_R2004_section_tests ();
   decompress_r2007_tests ();
