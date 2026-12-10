@@ -12,7 +12,7 @@ const sabBytes = new Uint8Array([
   0x11
 ])
 
-test('preserves generic SURFACE type and owned AcDs bytes', async () => {
+test('preserves generic SURFACE aliased as PLANESURFACE with owned SAB', async () => {
   const { LibreEntityConverter } = await import(
     '../lib/converter/entityConverter.js'
   )
@@ -20,41 +20,93 @@ test('preserves generic SURFACE type and owned AcDs bytes', async () => {
   const libredwg = {
     dwg_object_to_entity: () => 1,
     dwg_object_to_entity_tio: () => 2,
-    dwg_object_get_fixedtype: () => 0xfffe,
+    dwg_object_get_fixedtype: () => 683, // DWG_TYPE_PLANESURFACE
+    dwg_object_get_dxfname: () => 'SURFACE',
     dwg_object_get_type: () => 500,
-    dwg_object_get_acds_sab: () => payload.slice()
+    dwg_dynapi_entity_data: (_entity, field) => {
+      if (field === 'version') return 2
+      if (field === 'acis_empty') return 0
+      if (field === 'acis_data') return 0x1000
+      if (field === 'sab_size') return payload.length
+      if (field === 'has_revision_guid') return 0
+      if (field === 'history_id') return 0
+      return undefined
+    },
+    dwg_dynapi_entity_field_offset: () => -1,
+    dwg_ref_get_id: () => undefined,
+    dwg_copy_bytes_from_heap: (pointer, length) => {
+      assert.equal(pointer, 0x1000)
+      assert.equal(length, payload.length)
+      return payload.slice()
+    },
+    dwg_object_get_acds_sab: () => {
+      throw new Error('entity SAB should be preferred over AcDs leftovers')
+    }
   }
   const converter = new LibreEntityConverter(libredwg)
   converter.getCommonAttrs = () => ({ handle: 'SURF1', layer: '0' })
-  converter.setClasses([{ dxfName: 'SURFACE' }])
 
   const surface = converter.convert(1)
   assert.equal(surface?.type, 'SURFACE')
   assert.equal(surface?.subclassMarker, 'AcDbSurface')
+  assert.equal(surface?.version, 2)
   assert.deepEqual(surface?.sabBytes, sabBytes)
   payload[0] ^= 0xff
   assert.deepEqual(surface?.sabBytes, sabBytes)
 })
 
-test('reports missing SURFACE payloads and leaves other unknown classes alone', async () => {
+test('falls back to AcDs for UNKNOWN SURFACE and ignores other unknowns', async () => {
   const { LibreEntityConverter } = await import(
     '../lib/converter/entityConverter.js'
   )
-  let classId = 500
+  let dxfname = 'SURFACE'
   let lookups = 0
+  const payload = sabBytes.slice()
   const libredwg = {
     dwg_object_to_entity: () => 1,
     dwg_object_to_entity_tio: () => 2,
     dwg_object_get_fixedtype: () => 0xfffe,
-    dwg_object_get_type: () => classId,
+    dwg_object_get_dxfname: () => dxfname,
+    dwg_object_get_type: () => 500,
+    dwg_dynapi_entity_data: () => undefined,
+    dwg_dynapi_entity_field_offset: () => -1,
+    dwg_ref_get_id: () => undefined,
     dwg_object_get_acds_sab: () => {
       lookups++
-      return null
+      return payload.slice()
     }
   }
   const converter = new LibreEntityConverter(libredwg)
   converter.getCommonAttrs = () => ({ handle: 'SURF2', layer: '0' })
-  converter.setClasses([{ dxfName: 'SURFACE' }, { dxfName: 'OTHER' }])
+
+  const surface = converter.convert(1)
+  assert.equal(surface?.type, 'SURFACE')
+  assert.equal(surface?.subclassMarker, 'AcDbSurface')
+  assert.deepEqual(surface?.sabBytes, sabBytes)
+  assert.equal(lookups, 1)
+
+  dxfname = 'OTHER'
+  assert.equal(converter.convert(1), undefined)
+  assert.equal(lookups, 1)
+})
+
+test('reports missing SURFACE payloads', async () => {
+  const { LibreEntityConverter } = await import(
+    '../lib/converter/entityConverter.js'
+  )
+  const libredwg = {
+    dwg_object_to_entity: () => 1,
+    dwg_object_to_entity_tio: () => 2,
+    dwg_object_get_fixedtype: () => 0xfffe,
+    dwg_object_get_dxfname: () => 'SURFACE',
+    dwg_object_get_type: () => 500,
+    dwg_dynapi_entity_data: () => undefined,
+    dwg_dynapi_entity_field_offset: () => -1,
+    dwg_ref_get_id: () => undefined,
+    dwg_object_get_acds_sab: () => null
+  }
+  const converter = new LibreEntityConverter(libredwg)
+  converter.getCommonAttrs = () => ({ handle: 'SURF3', layer: '0' })
 
   const originalWarn = console.warn
   const warnings = []
@@ -64,14 +116,76 @@ test('reports missing SURFACE payloads and leaves other unknown classes alone', 
     assert.equal(surface?.type, 'SURFACE')
     assert.equal(surface?.sabBytes, undefined)
     assert.deepEqual(warnings, [
-      ['Missing SURFACE AcDs payload, handle:', 'SURF2']
+      ['Missing SURFACE AcDs payload, handle:', 'SURF3']
     ])
-    classId = 501
-    assert.equal(converter.convert(1), undefined)
-    assert.equal(lookups, 1)
   } finally {
     console.warn = originalWarn
   }
+})
+
+test('converts a real DXF SURFACE with AcDs SAB after free', async () => {
+  const pairs = [
+    [0, 'SECTION'],
+    [2, 'HEADER'],
+    [9, '$ACADVER'],
+    [1, 'AC1027'],
+    [0, 'ENDSEC'],
+    [0, 'SECTION'],
+    [2, 'CLASSES'],
+    [0, 'CLASS'],
+    [1, 'SURFACE'],
+    [2, 'AcDbSurface'],
+    [3, 'ObjectDBX Classes'],
+    [90, '1025'],
+    [91, '0'],
+    [280, '0'],
+    [281, '1'],
+    [0, 'ENDSEC'],
+    [0, 'SECTION'],
+    [2, 'ENTITIES'],
+    [0, 'SURFACE'],
+    [5, 'AA'],
+    [100, 'AcDbEntity'],
+    [8, '0'],
+    [100, 'AcDbModelerGeometry'],
+    [70, '1'],
+    [100, 'AcDbSurface'],
+    [71, '6'],
+    [72, '6'],
+    [0, 'ENDSEC'],
+    [0, 'SECTION'],
+    [2, 'ACDSDATA'],
+    [0, 'ACDSRECORD'],
+    [90, '1'],
+    [320, 'AA'],
+    [94, '16'],
+    [310, '414349532042696E61727946696C6501'],
+    [0, 'ENDSEC'],
+    [0, 'EOF']
+  ]
+  const dxf = new TextEncoder().encode(pairs.flat().join('\n') + '\n')
+  const libredwg = await LibreDwg.create(
+    new URL('../wasm/', import.meta.url).pathname
+  )
+  const drawing = libredwg.dwg_read_data(dxf, Dwg_File_Type.DXF)
+  assert.ok(drawing)
+  let surface
+  try {
+    const database = libredwg.convert(drawing)
+    surface = database.entities.find(entity => entity.type === 'SURFACE')
+    assert.equal(surface?.subclassMarker, 'AcDbSurface')
+    assert.equal(surface?.version, 2)
+    assert.deepEqual(
+      surface?.sabBytes,
+      Uint8Array.from([...new TextEncoder().encode('ACIS BinaryFile'), 1])
+    )
+  } finally {
+    libredwg.dwg_free(drawing)
+  }
+  assert.deepEqual(
+    surface.sabBytes,
+    Uint8Array.from([...new TextEncoder().encode('ACIS BinaryFile'), 1])
+  )
 })
 
 test('copies AcDs payloads and rejects invalid sizes', () => {

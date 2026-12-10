@@ -1619,9 +1619,12 @@ export class LibreDwg {
   }
 
   /**
-   * Returns an owned copy of the object's handle-associated AcDs record.
+   * Returns an owned copy of a leftover AcDs SAB/ASM record matched by handle.
+   * LibreDWG normally moves ACIS payloads onto decoded 3DSOLID-like entities;
+   * this helper only sees records that were not consumed (thumbnails, unknown
+   * owners, etc.).
    * @param ptr Pointer to the DWG object.
-   * @returns Binary data, or null if no payload is available.
+   * @returns Binary data, or null if no leftover payload is available.
    */
   dwg_object_get_acds_sab(ptr: Dwg_Object_Ptr): Uint8Array | null {
     const record = this.wasmInstance.dwg_object_get_acds_sab(ptr)

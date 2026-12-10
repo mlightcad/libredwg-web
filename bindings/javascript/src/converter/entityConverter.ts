@@ -204,6 +204,11 @@ export class LibreEntityConverter {
         return this.convertModelerGeometry(entity_tio, commonAttrs, '3DSOLID')
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_REGION) {
         return this.convertModelerGeometry(entity_tio, commonAttrs, 'REGION')
+      } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_PLANESURFACE) {
+        // LibreDWG aliases DXF SURFACE → PLANESURFACE while keeping dxfname.
+        if (libredwg.dwg_object_get_dxfname(object_ptr) === 'SURFACE') {
+          return this.convertSurface(entity_tio, commonAttrs, object_ptr)
+        }
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_ARC) {
         return this.convertArc(entity_tio, commonAttrs)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_ARCALIGNEDTEXT) {
@@ -297,19 +302,13 @@ export class LibreEntityConverter {
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_XLINE) {
         return this.convertXline(entity_tio, commonAttrs)
       } else if (fixedtype === Dwg_Object_Type.DWG_TYPE_UNKNOWN_ENT) {
-        if (this.getOriginalDxfName(libredwg.dwg_object_get_type(object_ptr)) === 'SURFACE') {
-          const sabBytes = libredwg.dwg_object_get_acds_sab(object_ptr)
-          if (!sabBytes) {
-            console.warn('Missing SURFACE AcDs payload, handle:', commonAttrs.handle)
-          }
-          const surface: DwgSurfaceEntity = {
-            ...commonAttrs,
-            type: 'SURFACE',
-            subclassMarker: 'AcDbSurface',
-            version: 2,
-            ...(sabBytes ? { sabBytes } : {})
-          }
-          return surface
+        // Fallback when SURFACE was not decoded as PLANESURFACE.
+        if (
+          libredwg.dwg_object_get_dxfname(object_ptr) === 'SURFACE' ||
+          this.getOriginalDxfName(libredwg.dwg_object_get_type(object_ptr)) ===
+            'SURFACE'
+        ) {
+          return this.convertSurface(entity_tio, commonAttrs, object_ptr)
         }
         this.unknownEntityCount++
       }
@@ -339,11 +338,40 @@ export class LibreEntityConverter {
     }
   }
 
+  private convertSurface(
+    entity: Dwg_Object_Entity_Ptr,
+    commonAttrs: DwgCommonAttributes,
+    objectPtr: Dwg_Object_Ptr
+  ): DwgSurfaceEntity {
+    const result = this.convertModelerGeometry(
+      entity,
+      commonAttrs,
+      'SURFACE'
+    ) as DwgSurfaceEntity
+    // R2013+ SAB is normally moved onto the entity; leftover AcDs records are
+    // only used when the entity itself has no payload (e.g. UNKNOWN_ENT).
+    if (!result.sabBytes && !result.data) {
+      const sabBytes = this.libredwg.dwg_object_get_acds_sab(objectPtr)
+      if (sabBytes) {
+        result.sabBytes = sabBytes
+        if (!result.version) {
+          result.version = 2
+        }
+      } else {
+        console.warn(
+          'Missing SURFACE AcDs payload, handle:',
+          commonAttrs.handle
+        )
+      }
+    }
+    return result
+  }
+
   private convertModelerGeometry(
     entity: Dwg_Object_Entity_Ptr,
     commonAttrs: DwgCommonAttributes,
-    type: '3DSOLID' | 'REGION'
-  ): DwgSolid3dEntity | DwgRegionEntity {
+    type: '3DSOLID' | 'REGION' | 'SURFACE'
+  ): DwgSolid3dEntity | DwgRegionEntity | DwgSurfaceEntity {
     const libredwg = this.libredwg
     const version = libredwg.dwg_dynapi_entity_data<number>(entity, 'version')
     const satCache = libredwg.dwg_dynapi_entity_data<number>(entity, 'acis_empty')
@@ -356,10 +384,12 @@ export class LibreEntityConverter {
     const historyRef = libredwg.dwg_dynapi_entity_data<number>(entity, 'history_id')
     const historyObjectSoftId = libredwg.dwg_ref_get_id(historyRef)
 
-    const result: DwgSolid3dEntity | DwgRegionEntity =
+    const result: DwgSolid3dEntity | DwgRegionEntity | DwgSurfaceEntity =
       type === '3DSOLID'
         ? { ...commonAttrs, type, subclassMarker: 'AcDb3dSolid' }
-        : { ...commonAttrs, type, subclassMarker: 'AcDbModelerGeometry' }
+        : type === 'SURFACE'
+          ? { ...commonAttrs, type, subclassMarker: 'AcDbSurface' }
+          : { ...commonAttrs, type, subclassMarker: 'AcDbModelerGeometry' }
 
     if (version) {
       result.version = version
