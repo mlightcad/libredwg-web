@@ -1,16 +1,16 @@
 // TypeScript bindings for emscripten-generated code.  Automatically generated at compile time.
 declare namespace RuntimeExports {
     namespace FS {
-        export let root: null;
-        export let mounts: never[];
+        export let root: any;
+        export let mounts: any[];
         export let devices: {};
-        export let streams: never[];
+        export let streams: any[];
         export let nextInode: number;
-        export let nameTable: null;
+        export let nameTable: any;
         export let currentPath: string;
         export let initialized: boolean;
         export let ignorePermissions: boolean;
-        export let filesystems: null;
+        export let filesystems: any;
         export let syncFSRequests: number;
         export { ErrnoError };
         export { FSStream };
@@ -132,18 +132,18 @@ declare namespace RuntimeExports {
             isRoot: boolean;
             exists: boolean;
             error: number;
-            name: null;
-            path: null;
-            object: null;
+            name: any;
+            path: any;
+            object: any;
             parentExists: boolean;
-            parentPath: null;
-            parentObject: null;
+            parentPath: any;
+            parentObject: any;
         };
         export function createPath(parent: any, path: any, canRead: any, canWrite: any): any;
         export function createFile(parent: any, name: any, properties: any, canRead: any, canWrite: any): any;
         export function createDataFile(parent: any, name: any, data: any, canRead: any, canWrite: any, canOwn: any): void;
         export function createDevice(parent: any, name: any, input: any, output: any): any;
-        export function forceLoadFile(obj: any): true | undefined;
+        export function forceLoadFile(obj: any): boolean;
         export function createLazyFile(parent: any, name: any, url: any, canRead: any, canWrite: any): any;
     }
     let ENV: {};
@@ -153,13 +153,13 @@ declare namespace RuntimeExports {
      * @param {Array=} args
      * @param {Object=} opts
      */
-    function ccall(ident: any, returnType?: (string | null) | undefined, argTypes?: any[] | undefined, args?: any[] | undefined, opts?: Object | undefined): any;
+    function ccall(ident: any, returnType?: (string | null) | undefined, argTypes?: any[] | undefined, args?: any[] | undefined, opts?: any | undefined): any;
     /**
      * @param {string=} returnType
      * @param {Array=} argTypes
      * @param {Object=} opts
      */
-    function cwrap(ident: any, returnType?: string | undefined, argTypes?: any[] | undefined, opts?: Object | undefined): any;
+    function cwrap(ident: any, returnType?: string | undefined, argTypes?: any[] | undefined, opts?: any | undefined): any;
     /**
      * Given a pointer 'ptr' to a null-terminated UTF8-encoded string in the
      * emscripten HEAP, returns a copy of that string as a Javascript String object.
@@ -206,7 +206,7 @@ declare class FSNode {
     stream_ops: {};
     readMode: number;
     writeMode: number;
-    mounted: null;
+    mounted: any;
     parent: any;
     mount: any;
     id: number;
@@ -526,6 +526,7 @@ interface EmbindModule {
   dwg_dynapi_entity_value(_0: number, _1: EmbindString): any;
   dwg_dynapi_common_value(_0: number, _1: EmbindString): any;
   dwg_dynapi_subclass_value(_0: number, _1: EmbindString, _2: EmbindString, _3: number): any;
+  dwg_object_get_acds_sab(_0: number): any;
   dwg_entity_polyline_2d_get_numpoints(_0: number): any;
   dwg_entity_polyline_2d_get_points(_0: number): any;
   dwg_entity_polyline_2d_get_vertices(_0: number): any;

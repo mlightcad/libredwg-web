@@ -149,9 +149,9 @@ const libredwg = await LibreDwg.create(
 
 There are two kinds of interfaces defined to access dwg/dxf drawing data. 
 
-For `3DSOLID` and `REGION` entities, binary ACIS data is exposed as `sabBytes`, an owned
-`Uint8Array` that remains valid after `dwg_free`. Legacy text ACIS data is
-available as `data`.
+For `3DSOLID`, `REGION`, and generic `SURFACE` entities, binary ACIS data is
+exposed as `sabBytes`, an owned `Uint8Array` that remains valid after `dwg_free`.
+Legacy text ACIS data is available as `data`.
 
 ### Interfaces with prifix 'Dwg'
 

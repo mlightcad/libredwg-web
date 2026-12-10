@@ -1,6 +1,6 @@
 import { DwgEntity } from './entity.js'
 
-/** ACIS modeler data shared by 3DSOLID and REGION entities. */
+/** ACIS modeler data shared by 3DSOLID, REGION, and SURFACE entities. */
 export interface DwgModelerGeometryEntity extends DwgEntity {
   /**
    * Modeler format version: 1 for legacy SAT, 2 or later for binary SAB.
@@ -41,4 +41,12 @@ export interface DwgRegionEntity extends DwgModelerGeometryEntity {
   type: 'REGION'
   /** DXF subclass marker. */
   subclassMarker: 'AcDbModelerGeometry'
+}
+
+/** Generic ACIS SURFACE entity. */
+export interface DwgSurfaceEntity extends DwgModelerGeometryEntity {
+  /** Entity type. */
+  type: 'SURFACE'
+  /** DXF subclass marker. */
+  subclassMarker: 'AcDbSurface'
 }
