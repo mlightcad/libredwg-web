@@ -109,3 +109,86 @@ This package is owned by the FSF.
   besides .build-tcc can last >10m.
 - Prefer incremental edits over rewriting entire files.
 - If there is a ./AGENTS-gortex.md file, read that.
+
+## WASM rebuild after C / embind changes
+
+Committed artifacts live under `bindings/javascript/wasm/` and are guarded by
+`bindings/javascript/wasm/.inputs-sha256`. Changing any of these inputs requires
+a local WASM rebuild **and** committing the updated `wasm/` tree (including
+`.inputs-sha256`), or PR CI will fail `pnpm wasm:check`:
+
+- repo-root `src/`, `include/`
+- `bindings/javascript/embind/`
+- `bindings/javascript/script/build-wasm.mjs`
+- `build:prepare` / `build:obj` / `build:wasm` script bodies in
+  `bindings/javascript/package.json`
+
+Human-oriented detail: `bindings/javascript/README.md`.
+
+### Required Emscripten version
+
+CI uses the version in `.github/workflows/wasm.yml`
+(`EMSCRIPTEN_VERSION`, currently **6.0.0**). Local rebuilds must use that same
+major.minor.patch. Check with:
+
+```sh
+emcc --version
+```
+
+### Reuse a local emsdk — do not download a new one
+
+**Never** `git clone` emsdk, never install a second copy under `~/emsdk` or
+`/tmp`, and never run `brew install emscripten` just for a rebuild, unless the
+user explicitly asks.
+
+Resolve emsdk in this order:
+
+1. If `$EMSDK` is set and `emcc --version` matches CI → use it
+   (`source "$EMSDK/emsdk_env.sh"`).
+2. Else if `emcc` is already on `PATH` and the version matches CI → use it.
+3. Else look for a sibling checkout: `../emsdk` relative to the repo root
+   (`source ../emsdk/emsdk_env.sh`).
+4. Else ask the user where their existing emsdk is.
+
+Activate PATH for the current shell (example with `$EMSDK`):
+
+```sh
+source "$EMSDK/emsdk_env.sh"
+hash -r
+emcc --version   # must report the CI version (e.g. 6.0.0)
+```
+
+If `emcc` is present but the **version does not match** CI:
+
+- Prefer upgrading/activating **inside that same emsdk tree**:
+  `./emsdk install <CI_VERSION> && ./emsdk activate <CI_VERSION>`
+  then `source ./emsdk_env.sh` again.
+- Do **not** clone a parallel emsdk to get the right version.
+
+Only if no usable emsdk exists anywhere should you stop and ask the user; do
+not start a multi-hundred-MB download on your own.
+
+### Rebuild commands
+
+From the repo root, with matching `emcc` already on `PATH`:
+
+```sh
+cd bindings/javascript
+pnpm install          # if node_modules is missing
+pnpm build:prepare    # first time, or after emcc major/minor change / configure flags change
+pnpm build:obj        # recompile src/ for WASM (needed after C/header edits)
+pnpm build:wasm
+pnpm copy             # updates wasm/ + refreshes .inputs-sha256
+pnpm wasm:check
+pnpm test             # JS tests; expect 52/52 when healthy
+```
+
+Notes for agents:
+
+- After ordinary `src/` / `include/` / embind edits, `pnpm build:obj && pnpm build:wasm && pnpm copy` is usually enough if `build-wasm/` is already configured for the current emcc.
+- Re-run `pnpm build:prepare` when switching Emscripten version (e.g. 4.x → 6.0.0) or when `build-wasm/` is missing/broken.
+- Do **not** `make clean` / `pnpm clean` unless necessary; full WASM rebuilds are expensive.
+- Commit these generated outputs when the user wants them on a PR:
+  `bindings/javascript/wasm/libredwg-web.wasm`,
+  `libredwg-web.js`, `libredwg-web.d.ts`, `.inputs-sha256`.
+- `bindings/javascript/src/libredwg-web.js` is gitignored (copied for local use only).
