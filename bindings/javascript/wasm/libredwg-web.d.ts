@@ -1,19 +1,18 @@
 // TypeScript bindings for emscripten-generated code.  Automatically generated at compile time.
 declare namespace RuntimeExports {
     namespace FS {
-        export let root: any;
-        export let mounts: any[];
+        export let root: null;
+        export let mounts: never[];
         export let devices: {};
-        export let streams: any[];
+        export let streams: never[];
         export let nextInode: number;
-        export let nameTable: any;
+        export let nameTable: null;
         export let currentPath: string;
         export let initialized: boolean;
         export let ignorePermissions: boolean;
-        export { ErrnoError };
-        export let filesystems: any;
+        export let filesystems: null;
         export let syncFSRequests: number;
-        export let readFiles: {};
+        export { ErrnoError };
         export { FSStream };
         export { FSNode };
         export function lookupPath(path: any, opts?: {}): {
@@ -114,11 +113,10 @@ declare namespace RuntimeExports {
         export function llseek(stream: any, offset: any, whence: any): any;
         export function read(stream: any, buffer: any, offset: any, length: any, position: any): any;
         export function write(stream: any, buffer: any, offset: any, length: any, position: any, canOwn: any): any;
-        export function allocate(stream: any, offset: any, length: any): void;
         export function mmap(stream: any, length: any, position: any, prot: any, flags: any): any;
         export function msync(stream: any, buffer: any, offset: any, length: any, mmapFlags: any): any;
         export function ioctl(stream: any, cmd: any, arg: any): any;
-        export function readFile(path: any, opts?: {}): any;
+        export function readFile(path: any, opts?: {}): Uint8Array<any>;
         export function writeFile(path: any, data: any, opts?: {}): void;
         export function cwd(): any;
         export function chdir(path: any): void;
@@ -134,34 +132,34 @@ declare namespace RuntimeExports {
             isRoot: boolean;
             exists: boolean;
             error: number;
-            name: any;
-            path: any;
-            object: any;
+            name: null;
+            path: null;
+            object: null;
             parentExists: boolean;
-            parentPath: any;
-            parentObject: any;
+            parentPath: null;
+            parentObject: null;
         };
         export function createPath(parent: any, path: any, canRead: any, canWrite: any): any;
         export function createFile(parent: any, name: any, properties: any, canRead: any, canWrite: any): any;
         export function createDataFile(parent: any, name: any, data: any, canRead: any, canWrite: any, canOwn: any): void;
         export function createDevice(parent: any, name: any, input: any, output: any): any;
-        export function forceLoadFile(obj: any): boolean;
+        export function forceLoadFile(obj: any): true | undefined;
         export function createLazyFile(parent: any, name: any, url: any, canRead: any, canWrite: any): any;
     }
     let ENV: {};
     /**
      * @param {string|null=} returnType
      * @param {Array=} argTypes
-     * @param {Arguments|Array=} args
+     * @param {Array=} args
      * @param {Object=} opts
      */
-    function ccall(ident: any, returnType?: (string | null) | undefined, argTypes?: any[] | undefined, args?: (Arguments | any[]) | undefined, opts?: any | undefined): any;
+    function ccall(ident: any, returnType?: (string | null) | undefined, argTypes?: any[] | undefined, args?: any[] | undefined, opts?: Object | undefined): any;
     /**
      * @param {string=} returnType
      * @param {Array=} argTypes
      * @param {Object=} opts
      */
-    function cwrap(ident: any, returnType?: string | undefined, argTypes?: any[] | undefined, opts?: any | undefined): any;
+    function cwrap(ident: any, returnType?: string | undefined, argTypes?: any[] | undefined, opts?: Object | undefined): any;
     /**
      * Given a pointer 'ptr' to a null-terminated UTF8-encoded string in the
      * emscripten HEAP, returns a copy of that string as a Javascript String object.
@@ -171,13 +169,11 @@ declare namespace RuntimeExports {
      *   maximum number of bytes to read. You can omit this parameter to scan the
      *   string until the first 0 byte. If maxBytesToRead is passed, and the string
      *   at [ptr, ptr+maxBytesToReadr[ contains a null byte in the middle, then the
-     *   string will cut short at that byte index (i.e. maxBytesToRead will not
-     *   produce a string of exact length [ptr, ptr+maxBytesToRead[) N.B. mixing
-     *   frequent uses of UTF8ToString() with and without maxBytesToRead may throw
-     *   JS JIT optimizations off, so it is worth to consider consistently using one
+     *   string will cut short at that byte index.
+     * @param {boolean=} ignoreNul - If true, the function will not stop on a NUL character.
      * @return {string}
      */
-    function UTF8ToString(ptr: number, maxBytesToRead?: number | undefined): string;
+    function UTF8ToString(ptr: number, maxBytesToRead?: number | undefined, ignoreNul?: boolean | undefined): string;
     function stringToNewUTF8(str: any): any;
     /**
      * @param {number} ptr
@@ -185,17 +181,6 @@ declare namespace RuntimeExports {
      * @param {string} type
      */
     function setValue(ptr: number, value: number, type?: string): void;
-    let HEAPF32: any;
-    let HEAPF64: any;
-    let HEAP_DATA_VIEW: any;
-    let HEAP8: any;
-    let HEAPU8: any;
-    let HEAP16: any;
-    let HEAPU16: any;
-    let HEAP32: any;
-    let HEAPU32: any;
-    let HEAP64: any;
-    let HEAPU64: any;
 }
 declare class ErrnoError {
     constructor(errno: any);
@@ -221,7 +206,7 @@ declare class FSNode {
     stream_ops: {};
     readMode: number;
     writeMode: number;
-    mounted: any;
+    mounted: null;
     parent: any;
     mount: any;
     id: number;
@@ -239,16 +224,16 @@ declare class FSNode {
     get isDevice(): any;
 }
 interface WasmModule {
+  __Znwm(_0: number): number;
   __ZdlPvm(_0: number, _1: number): void;
   _strndup(_0: number, _1: number): number;
   __ZdaPv(_0: number): void;
   __ZdaPvm(_0: number, _1: number): void;
   __ZdlPv(_0: number): void;
   _emscripten_builtin_malloc(_0: number): number;
-  __Znaj(_0: number): number;
-  __ZnajSt11align_val_t(_0: number, _1: number): number;
-  __Znwj(_0: number): number;
-  __ZnwjSt11align_val_t(_0: number, _1: number): number;
+  __Znam(_0: number): number;
+  __ZnamSt11align_val_t(_0: number, _1: number): number;
+  __ZnwmSt11align_val_t(_0: number, _1: number): number;
   ___libc_calloc(_0: number, _1: number): number;
   ___libc_free(_0: number): void;
   ___libc_malloc(_0: number): number;
@@ -267,6 +252,8 @@ export interface ClassHandle {
   delete(): void;
   deleteLater(): this;
   isDeleted(): boolean;
+  // @ts-ignore - If targeting lower than ESNext, this symbol might not exist.
+  [Symbol.dispose](): void;
   clone(): this;
 }
 export interface Dwg_Version_TypeValue<T extends number> {
