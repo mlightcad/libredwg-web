@@ -1212,6 +1212,117 @@ acds_records_json_test (void)
     ok ("acds_records_json: the AcDs thumbnail records roundtrip via JSON");
 }
 
+static void
+surface_class_roundtrip_test (void)
+{
+  const unsigned saved_loglevel = loglevel;
+  const unsigned char expected[24] = "ASM BinaryFile4";
+  Dwg_Data dwg = { 0 }, back = { 0 };
+  Bit_Chain dat = { 0 };
+  Dwg_Object *mspace, *obj, *decoded;
+  Dwg_Entity_REGION *region;
+  Dwg_Entity_PLANESURFACE *surface;
+  unsigned char *sab;
+  const unsigned char *actual;
+  BITCODE_BL actual_size;
+  BITCODE_RLL handle;
+  char *dxfname;
+  char msg[128] = "";
+  int class_id, error;
+
+  dwg.header.version = dwg.header.from_version = R_2018;
+  error = dwg_add_Document (&dwg, 0);
+  mspace = error ? NULL : dwg_model_space_object (&dwg);
+  if (!mspace)
+    {
+      snprintf (msg, sizeof msg, "cannot create document");
+      goto done;
+    }
+  region = dwg_add_REGION (mspace->tio.object->tio.BLOCK_HEADER, "dummy");
+  if (!region)
+    {
+      snprintf (msg, sizeof msg, "cannot create modeler entity");
+      goto done;
+    }
+  obj = &dwg.object[dwg.num_objects - 1];
+  surface = (Dwg_Entity_PLANESURFACE *)calloc (1, sizeof (*surface));
+  dxfname = strdup ("SURFACE");
+  sab = (unsigned char *)malloc (sizeof expected);
+  if (!surface || !dxfname || !sab)
+    {
+      free (surface);
+      free (dxfname);
+      free (sab);
+      snprintf (msg, sizeof msg, "out of memory");
+      goto done;
+    }
+  class_id = dwg_add_class (&dwg, "SURFACE", "AcDbSurface",
+                            "ObjectDBX Classes", true);
+  if (class_id < 0)
+    {
+      free (surface);
+      free (dxfname);
+      free (sab);
+      snprintf (msg, sizeof msg, "cannot add SURFACE class");
+      goto done;
+    }
+  memcpy (surface, region, sizeof (*region));
+  free (region);
+  obj->tio.entity->tio.PLANESURFACE = surface;
+  obj->fixedtype = DWG_TYPE_PLANESURFACE;
+  obj->name = (char *)"PLANESURFACE";
+  if (dwg.opts & DWG_OPTS_IN)
+    free (obj->dxfname);
+  obj->dxfname = dxfname;
+  obj->type = class_id;
+  obj->klass = &dwg.dwg_class[class_id - 500];
+  surface->u_isolines = 7;
+  surface->v_isolines = 11;
+  memcpy (sab, expected, sizeof expected);
+  if (dwg_obj_set_sab (obj, sab, sizeof expected))
+    {
+      free (sab);
+      snprintf (msg, sizeof msg, "cannot set SAB data");
+      goto done;
+    }
+  handle = obj->handle.value;
+  dat.version = dat.from_version = R_2018;
+  dat.opts = dwg.opts;
+  error = dwg_encode (&dwg, &dat);
+  if (error >= DWG_ERR_CRITICAL || !dat.chain)
+    {
+      snprintf (msg, sizeof msg, "encode error 0x%x", error);
+      goto done;
+    }
+  dat.size = dat.byte;
+  dat.byte = dat.bit = 0;
+  dat.opts = 0;
+  error = dwg_decode (&dat, &back);
+  decoded = dwg_resolve_handle (&back, handle);
+  if (error || !decoded || decoded->fixedtype != DWG_TYPE_PLANESURFACE
+      || !decoded->dxfname || strcmp (decoded->dxfname, "SURFACE"))
+    {
+      snprintf (msg, sizeof msg, "SURFACE decode error 0x%x", error);
+      goto done;
+    }
+  surface = decoded->tio.entity->tio.PLANESURFACE;
+  if (!surface || surface->u_isolines != 7 || surface->v_isolines != 11
+      || !dwg_obj_get_sab (decoded, &actual, &actual_size)
+      || actual_size != sizeof expected
+      || memcmp (actual, expected, sizeof expected))
+    snprintf (msg, sizeof msg, "SURFACE fields or SAB did not roundtrip");
+
+done:
+  free (dat.chain);
+  dwg_free (&dwg);
+  dwg_free (&back);
+  loglevel = saved_loglevel;
+  if (*msg)
+    fail ("SURFACE class roundtrip: %s", msg);
+  else
+    ok ("SURFACE class roundtrip");
+}
+
 /* Class strings can exceed the 16-bit short footer. */
 static void
 large_class_strings_test (void)
@@ -1286,6 +1397,7 @@ main (int argc, char const *argv[])
   downconvert_TABLE_test ();
   downconvert_TABLESTYLE_test ();
   acds_sab_test ();
+  surface_class_roundtrip_test ();
   acds_records_json_test ();
   large_class_strings_test ();
   return failed;
