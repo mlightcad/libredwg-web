@@ -3719,6 +3719,10 @@ DWG_OBJECT_END
 DWG_ENTITY (PLANESURFACE)
   HANDLE_UNKNOWN_BITS;
   ACTION_3DSOLID;
+#if defined(IS_DECODER) || defined(IS_ENCODER)
+  // Generic SURFACE has no PLANESURFACE modeler format field in DWG.
+  if (!obj->dxfname || strNE (obj->dxfname, "SURFACE"))
+#endif
   FIELD_BS (modeler_format_version, 70); //def 1
   //FIELD_BL (bindata_size, 90);
   //FIELD_TF (bindata, FIELD_VALUE (bindata_size), 1); // in DXF as encrypted ASCII
