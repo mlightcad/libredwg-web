@@ -90,6 +90,123 @@ test('falls back to AcDs for UNKNOWN SURFACE and ignores other unknowns', async 
   assert.equal(lookups, 1)
 })
 
+test('converts native PLANESURFACE (not only aliased SURFACE dxfname)', async () => {
+  const { LibreEntityConverter } = await import(
+    '../lib/converter/entityConverter.js'
+  )
+  const payload = sabBytes.slice()
+  const libredwg = {
+    dwg_object_to_entity: () => 1,
+    dwg_object_to_entity_tio: () => 2,
+    dwg_object_get_fixedtype: () => 683, // DWG_TYPE_PLANESURFACE
+    dwg_object_get_dxfname: () => 'PLANESURFACE',
+    dwg_object_get_type: () => 500,
+    dwg_dynapi_entity_data: (_entity, field) => {
+      if (field === 'version') return 2
+      if (field === 'acis_empty') return 0
+      if (field === 'acis_data') return 0x1000
+      if (field === 'sab_size') return payload.length
+      if (field === 'has_revision_guid') return 0
+      if (field === 'history_id') return 0
+      if (field === 'u_isolines') return 6
+      if (field === 'v_isolines') return 6
+      return undefined
+    },
+    dwg_dynapi_entity_field_offset: () => -1,
+    dwg_ref_get_id: () => undefined,
+    dwg_copy_bytes_from_heap: () => payload.slice(),
+    dwg_object_get_acds_sab: () => {
+      throw new Error('entity SAB should be preferred')
+    }
+  }
+  const converter = new LibreEntityConverter(libredwg)
+  converter.getCommonAttrs = () => ({ handle: 'D1', layer: '0' })
+
+  const surface = converter.convert(1)
+  assert.equal(surface?.type, 'SURFACE')
+  assert.equal(surface?.uIsolineDensity, 6)
+  assert.equal(surface?.vIsolineDensity, 6)
+  assert.deepEqual(surface?.sabBytes, sabBytes)
+})
+
+test('converts UNKNOWN procedural surfaces via class dxfname', async () => {
+  const { LibreEntityConverter } = await import(
+    '../lib/converter/entityConverter.js'
+  )
+  const payload = sabBytes.slice()
+  const libredwg = {
+    dwg_object_to_entity: () => 1,
+    dwg_object_to_entity_tio: () => 2,
+    dwg_object_get_fixedtype: () => 0xfffe,
+    // LibreDWG overwrites obj->dxfname to "UNKNOWN_ENT" for unhandled classes.
+    dwg_object_get_dxfname: () => 'UNKNOWN_ENT',
+    dwg_object_get_type: () => 542,
+    dwg_dynapi_entity_data: () => undefined,
+    dwg_dynapi_entity_field_offset: () => -1,
+    dwg_ref_get_id: () => undefined,
+    dwg_object_get_acds_sab: () => payload.slice()
+  }
+  const converter = new LibreEntityConverter(libredwg)
+  converter.classes = [
+    ...Array.from({ length: 42 }, () => ({ dxfName: 'PAD' })),
+    { dxfName: 'REVOLVEDSURFACE' }
+  ]
+  converter.getCommonAttrs = () => ({ handle: 'DA', layer: '0' })
+
+  const surface = converter.convert(1)
+  assert.equal(surface?.type, 'SURFACE')
+  assert.equal(surface?.uIsolineDensity, 6)
+  assert.equal(surface?.vIsolineDensity, 6)
+  assert.deepEqual(surface?.sabBytes, sabBytes)
+})
+
+test('clamps garbage isolines and defaults each axis independently', async () => {
+  const { LibreEntityConverter } = await import(
+    '../lib/converter/entityConverter.js'
+  )
+  const payload = sabBytes.slice()
+  const values = {
+    version: 2,
+    acis_empty: 0,
+    acis_data: 0x1000,
+    sab_size: payload.length,
+    has_revision_guid: 0,
+    history_id: 0,
+    u_isolines: 12,
+    v_isolines: 99999
+  }
+  const libredwg = {
+    dwg_object_to_entity: () => 1,
+    dwg_object_to_entity_tio: () => 2,
+    dwg_object_get_fixedtype: () => 683,
+    dwg_object_get_dxfname: () => 'PLANESURFACE',
+    dwg_object_get_type: () => 500,
+    dwg_dynapi_entity_data: (_entity, field) => values[field],
+    dwg_dynapi_entity_field_offset: () => -1,
+    dwg_ref_get_id: () => undefined,
+    dwg_copy_bytes_from_heap: () => payload.slice(),
+    dwg_object_get_acds_sab: () => null
+  }
+  const converter = new LibreEntityConverter(libredwg)
+  converter.getCommonAttrs = () => ({ handle: 'ISO1', layer: '0' })
+
+  let surface = converter.convert(1)
+  assert.equal(surface?.uIsolineDensity, 12)
+  assert.equal(surface?.vIsolineDensity, 6)
+
+  values.u_isolines = -1
+  values.v_isolines = 8
+  surface = converter.convert(1)
+  assert.equal(surface?.uIsolineDensity, 6)
+  assert.equal(surface?.vIsolineDensity, 8)
+
+  delete values.u_isolines
+  delete values.v_isolines
+  surface = converter.convert(1)
+  assert.equal(surface?.uIsolineDensity, 6)
+  assert.equal(surface?.vIsolineDensity, 6)
+})
+
 test('reports missing SURFACE payloads', async () => {
   const { LibreEntityConverter } = await import(
     '../lib/converter/entityConverter.js'
@@ -175,6 +292,8 @@ test('converts a real DXF SURFACE with AcDs SAB after free', async () => {
     surface = database.entities.find(entity => entity.type === 'SURFACE')
     assert.equal(surface?.subclassMarker, 'AcDbSurface')
     assert.equal(surface?.version, 2)
+    assert.equal(surface?.uIsolineDensity, 6)
+    assert.equal(surface?.vIsolineDensity, 6)
     assert.deepEqual(
       surface?.sabBytes,
       Uint8Array.from([...new TextEncoder().encode('ACIS BinaryFile'), 1])
