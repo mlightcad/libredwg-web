@@ -49,4 +49,8 @@ export interface DwgSurfaceEntity extends DwgModelerGeometryEntity {
   type: 'SURFACE'
   /** DXF subclass marker. */
   subclassMarker: 'AcDbSurface'
+  /** Number of U isolines (DXF group 71), when present. */
+  uIsolineDensity?: number
+  /** Number of V isolines (DXF group 72), when present. */
+  vIsolineDensity?: number
 }
