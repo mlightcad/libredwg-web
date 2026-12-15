@@ -204,11 +204,18 @@ export class LibreEntityConverter {
         return this.convertModelerGeometry(entity_tio, commonAttrs, '3DSOLID')
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_REGION) {
         return this.convertModelerGeometry(entity_tio, commonAttrs, 'REGION')
-      } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_PLANESURFACE) {
-        // LibreDWG aliases DXF SURFACE → PLANESURFACE while keeping dxfname.
-        if (libredwg.dwg_object_get_dxfname(object_ptr) === 'SURFACE') {
-          return this.convertSurface(entity_tio, commonAttrs, object_ptr)
-        }
+      } else if (
+        fixedtype == Dwg_Object_Type.DWG_TYPE_PLANESURFACE ||
+        fixedtype == Dwg_Object_Type.DWG_TYPE_EXTRUDEDSURFACE ||
+        fixedtype == Dwg_Object_Type.DWG_TYPE_LOFTEDSURFACE ||
+        fixedtype == Dwg_Object_Type.DWG_TYPE_REVOLVEDSURFACE ||
+        fixedtype == Dwg_Object_Type.DWG_TYPE_SWEPTSURFACE ||
+        fixedtype == Dwg_Object_Type.DWG_TYPE_NURBSURFACE
+      ) {
+        // DXF SURFACE is aliased to PLANESURFACE in LibreDWG while keeping
+        // dxfname "SURFACE". Native PLANESURFACE / procedural surfaces use
+        // their own dxfname but share the same ACIS modeler payload.
+        return this.convertSurface(entity_tio, commonAttrs, object_ptr)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_ARC) {
         return this.convertArc(entity_tio, commonAttrs)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_ARCALIGNEDTEXT) {
@@ -302,11 +309,14 @@ export class LibreEntityConverter {
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_XLINE) {
         return this.convertXline(entity_tio, commonAttrs)
       } else if (fixedtype === Dwg_Object_Type.DWG_TYPE_UNKNOWN_ENT) {
-        // Fallback when SURFACE was not decoded as PLANESURFACE.
+        // Procedural surfaces often arrive as UNKNOWN_ENT with a class dxfname.
+        const dxfname = libredwg.dwg_object_get_dxfname(object_ptr)
+        const originalDxfName = this.getOriginalDxfName(
+          libredwg.dwg_object_get_type(object_ptr)
+        )
         if (
-          libredwg.dwg_object_get_dxfname(object_ptr) === 'SURFACE' ||
-          this.getOriginalDxfName(libredwg.dwg_object_get_type(object_ptr)) ===
-            'SURFACE'
+          this.isAcisSurfaceDxfName(dxfname) ||
+          this.isAcisSurfaceDxfName(originalDxfName)
         ) {
           return this.convertSurface(entity_tio, commonAttrs, object_ptr)
         }
@@ -338,6 +348,41 @@ export class LibreEntityConverter {
     }
   }
 
+  /** DXF names that share AcDbSurface / ACIS modeler geometry. */
+  private static readonly ACIS_SURFACE_DXF_NAMES = new Set([
+    'SURFACE',
+    'PLANESURFACE',
+    'EXTRUDEDSURFACE',
+    'LOFTEDSURFACE',
+    'REVOLVEDSURFACE',
+    'SWEPTSURFACE',
+    'NURBSURFACE'
+  ])
+
+  private isAcisSurfaceDxfName(name: string | undefined): boolean {
+    return !!name && LibreEntityConverter.ACIS_SURFACE_DXF_NAMES.has(name)
+  }
+
+  /**
+   * Clamps AutoCAD U/V isoline counts (DXF 71/72). Values outside 0..64 are
+   * treated as missing — LibreDWG occasionally returns garbage for the second
+   * isoline field on some surface subclasses.
+   */
+  private readIsolineDensity(
+    entity: Dwg_Object_Entity_Ptr,
+    field: 'u_isolines' | 'v_isolines'
+  ): number | undefined {
+    const value = this.libredwg.dwg_dynapi_entity_data<number>(entity, field)
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      return undefined
+    }
+    const rounded = Math.round(value)
+    if (rounded < 0 || rounded > 64) {
+      return undefined
+    }
+    return rounded
+  }
+
   private convertSurface(
     entity: Dwg_Object_Entity_Ptr,
     commonAttrs: DwgCommonAttributes,
@@ -364,6 +409,11 @@ export class LibreEntityConverter {
         )
       }
     }
+    // LibreDWG omits u_isolines/v_isolines on some surface subclasses, and
+    // occasionally returns garbage for one axis; AutoCAD still displays
+    // SURFU/SURFV (default 6) isolines, so default each axis independently.
+    result.uIsolineDensity = this.readIsolineDensity(entity, 'u_isolines') ?? 6
+    result.vIsolineDensity = this.readIsolineDensity(entity, 'v_isolines') ?? 6
     return result
   }
 
