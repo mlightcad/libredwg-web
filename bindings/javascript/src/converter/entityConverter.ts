@@ -2698,6 +2698,10 @@ export class LibreEntityConverter {
     const width = libredwg.dwg_dynapi_entity_data<number>(entity, 'width')
     const height = libredwg.dwg_dynapi_entity_data<number>(entity, 'height')
     const status = libredwg.dwg_dynapi_entity_data<number>(entity, 'on_off')
+    // Prefer C/DXF id (group 69). R13+ DWG fixup fills this; assignPerLayoutViewportIds
+    // invents only when still 0 after convert.
+    const viewportId =
+      libredwg.dwg_dynapi_entity_data<number>(entity, 'id') ?? 0
     const displayCenter = libredwg.dwg_dynapi_entity_data<DwgPoint2D>(entity, 'VIEWCTR')
     const snapBase = libredwg.dwg_dynapi_entity_data<DwgPoint2D>(entity, 'SNAPBASE')
     const snapSpacing = libredwg.dwg_dynapi_entity_data<DwgPoint2D>(entity, 'SNAPUNIT')
@@ -2777,9 +2781,7 @@ export class LibreEntityConverter {
       width: width,
       height: height,
       status: status,
-      // Filled by assignPerLayoutViewportIds in LibreDwgConverter.convert
-      // (per owner block, restarting at 1 — mirrors DXF export GH #1406).
-      viewportId: 0,
+      viewportId: viewportId > 0 ? viewportId : 0,
       displayCenter: displayCenter,
       snapBase: snapBase,
       snapSpacing: snapSpacing,
