@@ -2777,7 +2777,9 @@ export class LibreEntityConverter {
       width: width,
       height: height,
       status: status,
-      viewportId: 0, // Will be set later in LibreDwgConverter.convert
+      // Filled by assignPerLayoutViewportIds in LibreDwgConverter.convert
+      // (per owner block, restarting at 1 — mirrors DXF export GH #1406).
+      viewportId: 0,
       displayCenter: displayCenter,
       snapBase: snapBase,
       snapSpacing: snapSpacing,

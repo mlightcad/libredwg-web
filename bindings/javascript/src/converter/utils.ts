@@ -1,3 +1,5 @@
+import type { DwgEntity, DwgViewportEntity } from '../database/index.js'
+
 const MODEL_SPACE = '*MODEL_SPACE'
 const MODEL_SPACE_PREFIX = '*PAPER_SPACE'
 
@@ -7,6 +9,43 @@ export const isModelSpace = (name: string) => {
 
 export const isPaperSpace = (name: string) => {
   return name && name.toUpperCase().startsWith(MODEL_SPACE_PREFIX)
+}
+
+/**
+ * Invent DXF group 69 (`viewportId`) per owning layout / paper-space block.
+ *
+ * R13+ DWG does not store 68/69. Mirror LibreDWG DXF export (GH #1406): restart
+ * 1..N within each `ownerBlockRecordSoftId`. Do **not** number globally by
+ * handle across layouts — that makes a secondary layout's overall viewport
+ * land on 3+ instead of AutoCAD's per-layout ID 1.
+ */
+export function assignPerLayoutViewportIds(entities: DwgEntity[]): void {
+  const byOwner = new Map<string, DwgViewportEntity[]>()
+  for (const entity of entities) {
+    if (entity.type !== 'VIEWPORT') continue
+    const viewport = entity as DwgViewportEntity
+    const owner = viewport.ownerBlockRecordSoftId ?? ''
+    let group = byOwner.get(owner)
+    if (!group) {
+      group = []
+      byOwner.set(owner, group)
+    }
+    group.push(viewport)
+  }
+
+  for (const group of byOwner.values()) {
+    group.sort((a, b) => {
+      const handleA = parseInt(a.handle, 16)
+      const handleB = parseInt(b.handle, 16)
+      if (Number.isNaN(handleA) || Number.isNaN(handleB)) {
+        return a.handle.localeCompare(b.handle)
+      }
+      return handleA - handleB
+    })
+    group.forEach((viewport, index) => {
+      viewport.viewportId = index + 1
+    })
+  }
 }
 
 export const idToString = (id: number | bigint) => {
