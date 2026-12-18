@@ -205,13 +205,42 @@ dat_read_stream (Bit_Chain *restrict dat, FILE *restrict fp)
 
 /* R13+ DWG does not store VIEWPORT DXF 68/69. Invent them the same way
    DXF export does (GH #1406): restart 1..N per layout / paperspace block.
-   entmode 0 only means "explicit owner handle", not "overall viewport". */
+   entmode 0 only means "explicit owner handle", not "overall viewport".
+
+   Must group by owning block before numbering. A streaming counter over
+   dwg->object[] resets on every block change and would invent duplicate
+   ids when layouts are interleaved in the object table (A, B, A again). */
+typedef struct
+{
+  Dwg_Object *obj;
+  Dwg_Object *vp_block;
+  BITCODE_RLL handle_value;
+} dwg_viewport_fixup_item;
+
+static int
+dwg_viewport_fixup_cmp (const void *a, const void *b)
+{
+  const dwg_viewport_fixup_item *ia = a;
+  const dwg_viewport_fixup_item *ib = b;
+  if (ia->vp_block != ib->vp_block)
+    return ia->vp_block < ib->vp_block ? -1 : 1;
+  if (ia->handle_value < ib->handle_value)
+    return -1;
+  if (ia->handle_value > ib->handle_value)
+    return 1;
+  return 0;
+}
+
 static void
 dwg_fixup_viewport_ids (Dwg_Data *restrict dwg)
 {
   BITCODE_BL i;
-  BITCODE_RS last_id = 0;
+  BITCODE_BL n = 0;
+  BITCODE_BL cap = 0;
+  dwg_viewport_fixup_item *items = NULL;
   Dwg_Object *last_block = NULL;
+  int have_last_block = 0;
+  BITCODE_RS last_id = 0;
 
   for (i = 0; i < dwg->num_objects; i++)
     {
@@ -234,23 +263,55 @@ dwg_fixup_viewport_ids (Dwg_Data *restrict dwg)
       else if (_ent->entmode == 2 && dwg->header_vars.BLOCK_RECORD_MSPACE)
         vp_block = dwg->header_vars.BLOCK_RECORD_MSPACE->obj;
 
-      /* Unresolvable owner still numbered (current-block top-level VPs).
-         Ordinary (non-layout) blocks stay off (0, 0), as ODA writes them. */
-      if (!vp_block || dxf_block_is_layout (dwg, vp_block))
-        {
-          if (vp_block != last_block)
-            last_id = 0;
-          last_block = vp_block;
-          last_id++;
-          _obj->on_off = last_id;
-          _obj->id = last_id;
-        }
-      else
+      /* Ordinary (non-layout) blocks stay off (0, 0), as ODA writes them.
+         Unresolvable owner is still numbered (current-block top-level VPs). */
+      if (vp_block && !dxf_block_is_layout (dwg, vp_block))
         {
           _obj->on_off = 0;
           _obj->id = 0;
+          continue;
         }
+
+      if (n >= cap)
+        {
+          BITCODE_BL new_cap = cap ? cap * 2 : 16;
+          dwg_viewport_fixup_item *grown = (dwg_viewport_fixup_item *)realloc (
+              items, new_cap * sizeof (dwg_viewport_fixup_item));
+          if (!grown)
+            {
+              free (items);
+              return;
+            }
+          items = grown;
+          cap = new_cap;
+        }
+      items[n].obj = obj;
+      items[n].vp_block = vp_block;
+      items[n].handle_value = obj->handle.value;
+      n++;
     }
+
+  if (!n)
+    {
+      free (items);
+      return;
+    }
+
+  qsort (items, n, sizeof (dwg_viewport_fixup_item), dwg_viewport_fixup_cmp);
+  for (i = 0; i < n; i++)
+    {
+      Dwg_Entity_VIEWPORT *_obj = items[i].obj->tio.entity->tio.VIEWPORT;
+      if (!have_last_block || items[i].vp_block != last_block)
+        {
+          last_id = 0;
+          last_block = items[i].vp_block;
+          have_last_block = 1;
+        }
+      last_id++;
+      _obj->on_off = last_id;
+      _obj->id = last_id;
+    }
+  free (items);
 }
 
 /** dwg_read_file
