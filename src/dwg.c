@@ -203,30 +203,52 @@ dat_read_stream (Bit_Chain *restrict dat, FILE *restrict fp)
   return 0;
 }
 
+/* R13+ DWG does not store VIEWPORT DXF 68/69. Invent them the same way
+   DXF export does (GH #1406): restart 1..N per layout / paperspace block.
+   entmode 0 only means "explicit owner handle", not "overall viewport". */
 static void
 dwg_fixup_viewport_ids (Dwg_Data *restrict dwg)
 {
   BITCODE_BL i;
   BITCODE_RS last_id = 0;
+  Dwg_Object *last_block = NULL;
+
   for (i = 0; i < dwg->num_objects; i++)
     {
       Dwg_Object *obj = &dwg->object[i];
-      if (obj->supertype == DWG_SUPERTYPE_ENTITY
-          && obj->fixedtype == DWG_TYPE_VIEWPORT)
+      Dwg_Object_Entity *_ent;
+      Dwg_Entity_VIEWPORT *_obj;
+      Dwg_Object *vp_block = NULL;
+
+      if (obj->supertype != DWG_SUPERTYPE_ENTITY
+          || obj->fixedtype != DWG_TYPE_VIEWPORT)
+        continue;
+
+      _ent = obj->tio.entity;
+      _obj = _ent->tio.VIEWPORT;
+
+      if (_ent->ownerhandle)
+        vp_block = _ent->ownerhandle->obj;
+      else if (_ent->entmode == 1 && dwg->header_vars.BLOCK_RECORD_PSPACE)
+        vp_block = dwg->header_vars.BLOCK_RECORD_PSPACE->obj;
+      else if (_ent->entmode == 2 && dwg->header_vars.BLOCK_RECORD_MSPACE)
+        vp_block = dwg->header_vars.BLOCK_RECORD_MSPACE->obj;
+
+      /* Unresolvable owner still numbered (current-block top-level VPs).
+         Ordinary (non-layout) blocks stay off (0, 0), as ODA writes them. */
+      if (!vp_block || dxf_block_is_layout (dwg, vp_block))
         {
-          Dwg_Entity_VIEWPORT *_obj = obj->tio.entity->tio.VIEWPORT;
-          if (obj->tio.entity->entmode == 0)
-            {
-              _obj->on_off = 0;
-              _obj->id = 0;
-              last_id = 0;
-            }
-          else
-            {
-              _obj->on_off = 1;
-              last_id++;
-              _obj->id = last_id;
-            }
+          if (vp_block != last_block)
+            last_id = 0;
+          last_block = vp_block;
+          last_id++;
+          _obj->on_off = last_id;
+          _obj->id = last_id;
+        }
+      else
+        {
+          _obj->on_off = 0;
+          _obj->id = 0;
         }
     }
 }
