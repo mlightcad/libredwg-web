@@ -13,12 +13,13 @@ try {
   })
 }
 
-function vp(handle, ownerBlockRecordSoftId, viewportId = 0) {
+function vp(handle, ownerBlockRecordSoftId, viewportId = 0, status = 0) {
   return {
     type: 'VIEWPORT',
     handle,
     ownerBlockRecordSoftId,
-    viewportId
+    viewportId,
+    status
   }
 }
 
@@ -35,7 +36,9 @@ if (assignPerLayoutViewportIds) {
     assignPerLayoutViewportIds(entities)
 
     assert.equal(entities[0].viewportId, 1)
+    assert.equal(entities[0].status, 1)
     assert.equal(entities[1].viewportId, 2)
+    assert.equal(entities[1].status, 2)
     assert.equal(entities[2].viewportId, 1)
     assert.equal(entities[3].viewportId, 2)
   })
@@ -65,5 +68,20 @@ if (assignPerLayoutViewportIds) {
 
     assert.equal(entities[0].viewportId, 1)
     assert.equal(entities[1].viewportId, 2)
+  })
+
+  test('preserves non-zero viewportIds from DXF / C fixup', () => {
+    const entities = [
+      vp('A1', '100', 1, 1),
+      vp('A2', '100', 2, 2),
+      vp('B1', '200', 1, 1)
+    ]
+
+    assignPerLayoutViewportIds(entities)
+
+    assert.equal(entities[0].viewportId, 1)
+    assert.equal(entities[1].viewportId, 2)
+    assert.equal(entities[2].viewportId, 1)
+    assert.equal(entities[0].status, 1)
   })
 }

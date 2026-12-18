@@ -18,6 +18,10 @@ export const isPaperSpace = (name: string) => {
  * 1..N within each `ownerBlockRecordSoftId`. Do **not** number globally by
  * handle across layouts — that makes a secondary layout's overall viewport
  * land on 3+ instead of AutoCAD's per-layout ID 1.
+ *
+ * Groups that already have any non-zero `viewportId` (e.g. DXF import) are
+ * left alone. When inventing, `status` (DXF 68) is kept in sync with
+ * `viewportId` (DXF 69).
  */
 export function assignPerLayoutViewportIds(entities: DwgEntity[]): void {
   const byOwner = new Map<string, DwgViewportEntity[]>()
@@ -34,6 +38,9 @@ export function assignPerLayoutViewportIds(entities: DwgEntity[]): void {
   }
 
   for (const group of byOwner.values()) {
+    // Preserve file-provided IDs (DXF); only invent for R13+ DWG zeros.
+    if (group.some(vp => (vp.viewportId ?? 0) > 0)) continue
+
     group.sort((a, b) => {
       const handleA = parseInt(a.handle, 16)
       const handleB = parseInt(b.handle, 16)
@@ -43,7 +50,10 @@ export function assignPerLayoutViewportIds(entities: DwgEntity[]): void {
       return handleA - handleB
     })
     group.forEach((viewport, index) => {
-      viewport.viewportId = index + 1
+      const id = index + 1
+      viewport.viewportId = id
+      // DXF export writes 68 and 69 as the same invented value.
+      viewport.status = id
     })
   }
 }
