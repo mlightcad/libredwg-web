@@ -2985,6 +2985,29 @@ export class LibreEntityConverter {
     const libredwg = this.libredwg
     const ltype = libredwg.dwg_object_entity_get_ltype_object_ref(entity)
     const name = this.ltypes.get(idToString(ltype.handleref.value))
-    return name ?? ''
+    if (name) {
+      return name
+    }
+
+    // R2000+ stores ByLayer / ByBlock / Continuous in ltype_flags and omits
+    // the LTYPE handle. Handle lookup therefore misses those overrides, and
+    // an empty name is treated as ByLayer by consumers.
+    const flags = libredwg.dwg_object_entity_get_ltype_flags(entity)
+    if (flags === 1) {
+      return this.builtinLtypeName('BYBLOCK', 'ByBlock')
+    }
+    if (flags === 2) {
+      return this.builtinLtypeName('CONTINUOUS', 'Continuous')
+    }
+    return ''
+  }
+
+  private builtinLtypeName(upperName: string, fallback: string) {
+    for (const ltypeName of this.ltypes.values()) {
+      if (ltypeName.toUpperCase() === upperName) {
+        return ltypeName
+      }
+    }
+    return fallback
   }
 }
