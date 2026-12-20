@@ -26,6 +26,7 @@ import {
   Dwg_Entity_MTEXT_Ptr,
   Dwg_Entity_OLE2FRAME_Ptr,
   Dwg_Entity_OLEFRAME_Ptr,
+  Dwg_Entity_POINTCLOUD_Ptr,
   Dwg_Entity_POLYLINE_2D_Ptr,
   Dwg_Entity_POLYLINE_3D_Ptr,
   Dwg_Entity_PROXY_ENTITY_Ptr,
@@ -776,6 +777,19 @@ export class LibreDwg {
    */
   dwg_getall_IMAGE(data: Dwg_Data_Ptr): Dwg_Entity_IMAGE_Ptr[] {
     return this.dwg_getall_entity_by_type(data, Dwg_Object_Type.DWG_TYPE_IMAGE)
+  }
+
+  /**
+   * Returns all of point cloud entities in Dwg_Data instance.
+   * @group GetAll Methods
+   * @param data Pointer to Dwg_Data instance.
+   * @returns Returns all of point cloud entities in Dwg_Data instance.
+   */
+  dwg_getall_POINTCLOUD(data: Dwg_Data_Ptr): Dwg_Entity_POINTCLOUD_Ptr[] {
+    return this.dwg_getall_entity_by_type(
+      data,
+      Dwg_Object_Type.DWG_TYPE_POINTCLOUD
+    )
   }
 
   /**
