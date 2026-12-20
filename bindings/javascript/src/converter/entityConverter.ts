@@ -55,6 +55,7 @@ import {
   DwgOrdinateDimensionEntity,
   DwgPoint2D,
   DwgPoint3D,
+  DwgPointCloudEntity,
   DwgPointEntity,
   DwgPolyline2dEntity,
   DwgPolyline3dEntity,
@@ -248,6 +249,8 @@ export class LibreEntityConverter {
         return this.convertHatch(entity_tio, commonAttrs)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_IMAGE) {
         return this.convertImage(entity_tio, commonAttrs)
+      } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_POINTCLOUD) {
+        return this.convertPointCloud(entity_tio, commonAttrs)
       } else if (
         fixedtype == Dwg_Object_Type.DWG_TYPE_INSERT ||
         fixedtype == Dwg_Object_Type.DWG_TYPE_MINSERT
@@ -1138,6 +1141,112 @@ export class LibreEntityConverter {
       countBoundaryPoints: countBoundaryPoints,
       clippingBoundaryPath: clippingBoundaryPath,
       clipMode: clipMode
+    }
+  }
+
+  private convertPointCloud(
+    entity: Dwg_Object_Entity_Ptr,
+    commonAttrs: DwgCommonAttributes
+  ): DwgPointCloudEntity {
+    const libredwg = this.libredwg
+    const classVersion = libredwg.dwg_dynapi_entity_data<number>(
+      entity,
+      'class_version'
+    )
+    const origin = libredwg.dwg_dynapi_entity_data<DwgPoint3D>(entity, 'origin')
+    const savedFilename =
+      libredwg.dwg_dynapi_entity_data<string>(entity, 'saved_filename') ?? ''
+    const sourceFileCount =
+      libredwg.dwg_dynapi_entity_data<number>(entity, 'num_source_files') ?? 0
+    const sourceFilesPtr = libredwg.dwg_dynapi_entity_data<number>(
+      entity,
+      'source_files'
+    )
+    const sourceFiles =
+      sourceFilesPtr && sourceFileCount > 0
+        ? libredwg
+            .dwg_ptr_to_wchar_string_array(sourceFilesPtr, sourceFileCount)
+            .filter((name): name is string => name != null && name !== '')
+        : []
+    const extentsMin = libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+      entity,
+      'extents_min'
+    )
+    const extentsMax = libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+      entity,
+      'extents_max'
+    )
+    const pointCount = libredwg.dwg_dynapi_entity_data<number | string>(
+      entity,
+      'numpoints'
+    )
+    const ucsName =
+      libredwg.dwg_dynapi_entity_data<string>(entity, 'ucs_name') ?? ''
+    const ucsOrigin =
+      libredwg.dwg_dynapi_entity_data<DwgPoint3D>(entity, 'ucs_origin') ??
+      origin
+    const ucsXDirection = libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+      entity,
+      'ucs_x_dir'
+    ) ?? { x: 1, y: 0, z: 0 }
+    const ucsYDirection = libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+      entity,
+      'ucs_y_dir'
+    ) ?? { x: 0, y: 1, z: 0 }
+    const ucsZDirection = libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+      entity,
+      'ucs_z_dir'
+    ) ?? { x: 0, y: 0, z: 1 }
+    const showIntensity = libredwg.dwg_dynapi_entity_data<number>(
+      entity,
+      'show_intensity'
+    )
+    const intensityScheme = libredwg.dwg_dynapi_entity_data<number>(
+      entity,
+      'intensity_scheme'
+    )
+    const showClipping = libredwg.dwg_dynapi_entity_data<number>(
+      entity,
+      'show_clipping'
+    )
+    const clippingCount = libredwg.dwg_dynapi_entity_data<number>(
+      entity,
+      'num_clippings'
+    )
+    const pointclouddef_ref = libredwg.dwg_dynapi_entity_data<number>(
+      entity,
+      'pointclouddef'
+    )
+    const pointCloudDefHandle =
+      libredwg.dwg_ref_get_id(pointclouddef_ref) ?? ''
+    const reactor_ref = libredwg.dwg_dynapi_entity_data<number>(
+      entity,
+      'reactor'
+    )
+    const reactorHandle = libredwg.dwg_ref_get_id(reactor_ref) ?? ''
+
+    return {
+      type: 'POINTCLOUD',
+      ...commonAttrs,
+      classVersion,
+      origin,
+      savedFilename,
+      sourceFileCount,
+      sourceFiles,
+      extentsMin,
+      extentsMax,
+      pointCount,
+      ucsName,
+      ucsOrigin,
+      ucsXDirection,
+      ucsYDirection,
+      ucsZDirection,
+      pointCloudDefHandle,
+      reactorHandle,
+      showIntensity,
+      intensityScheme,
+      showClipping,
+      clippingCount
     }
   }
 

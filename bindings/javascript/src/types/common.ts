@@ -25,6 +25,7 @@ export type Dwg_Object_VERTEX_3D_Ptr = number
 export type Dwg_Entity_POLYLINE_2D_Ptr = number
 export type Dwg_Entity_POLYLINE_3D_Ptr = number
 export type Dwg_Entity_IMAGE_Ptr = number
+export type Dwg_Entity_POINTCLOUD_Ptr = number
 export type Dwg_Entity_LWPOLYLINE_Ptr = number
 export type Dwg_Entity_MTEXT_Ptr = number
 export type Dwg_Entity_TEXT_Ptr = number
