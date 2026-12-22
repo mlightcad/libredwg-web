@@ -15,6 +15,7 @@ import {
   DwgLayerIndexObject,
   DwgLayoutObject,
   DwgMLeaderStyleObject,
+  DwgSortentsTableObject,
   DwgSpatialFilterObject,
   DwgXRecordObject
 } from './objects/index.js'
@@ -59,6 +60,7 @@ export interface DwgDatabase {
     LAYER_INDEX: DwgLayerIndexObject[]
     LAYOUT: DwgLayoutObject[]
     MLEADERSTYLE: DwgMLeaderStyleObject[]
+    SORTENTSTABLE: DwgSortentsTableObject[]
     SPATIAL_FILTER: DwgSpatialFilterObject[]
     XRECORD: DwgXRecordObject[]
   }

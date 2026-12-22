@@ -32,6 +32,8 @@ import {
   DwgMLeaderStyleObject,
   DwgPoint2D,
   DwgPoint3D,
+  DwgSortentsTableEntry,
+  DwgSortentsTableObject,
   DwgSpatialFilterObject,
   DwgStyleTableEntry,
   DwgVPortTableEntry,
@@ -135,6 +137,7 @@ export class LibreDwgConverter {
         LAYER_INDEX: [],
         LAYOUT: [],
         MLEADERSTYLE: [],
+        SORTENTSTABLE: [],
         SPATIAL_FILTER: [],
         XRECORD: []
       },
@@ -239,6 +242,9 @@ export class LibreDwgConverter {
               break
             case Dwg_Object_Type.DWG_TYPE_MLEADERSTYLE:
               db.objects.MLEADERSTYLE.push(this.convertMLeaderStyle(tio, obj))
+              break
+            case Dwg_Object_Type.DWG_TYPE_SORTENTSTABLE:
+              db.objects.SORTENTSTABLE.push(this.convertSortentsTable(tio, obj))
               break
             case Dwg_Object_Type.DWG_TYPE_SPATIAL_FILTER:
               db.objects.SPATIAL_FILTER.push(
@@ -1059,11 +1065,17 @@ export class LibreDwgConverter {
     const object_tio = libredwg.dwg_object_get_tio(obj)
     const ownerhandle =
       libredwg.dwg_object_object_get_ownerhandle_object(object_tio)
+    const xdic = object_tio
+      ? libredwg.dwg_object_object_get_xdicobjhandle_object(object_tio)
+      : null
+    const extensionDictionary =
+      xdic && xdic.absolute_ref ? idToString(xdic.absolute_ref) : undefined
     const handle = libredwg.dwg_object_get_handle_object(obj)
     return {
       handle: idToString(handle.value),
       ownerHandle: idToString(ownerhandle.absolute_ref),
-      name: libredwg.dwg_dynapi_entity_data<string>(tio, 'name')
+      name: libredwg.dwg_dynapi_entity_data<string>(tio, 'name'),
+      ...(extensionDictionary ? { extensionDictionary } : {})
     }
   }
 
@@ -1499,6 +1511,57 @@ export class LibreDwgConverter {
       ...(cloning != null ? { cloning } : {}),
       ...(extensionDictionary ? { extensionDictionary } : {}),
       data
+    }
+  }
+
+  private convertSortentsTable(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr
+  ): DwgSortentsTableObject {
+    const libredwg = this.libredwg
+    const commonAttrs = this.getCommonObjectAttrs(obj)
+    const blockOwnerRef = libredwg.dwg_dynapi_entity_data<number>(
+      item,
+      'block_owner'
+    )
+    const blockOwnerHandle = this.refId(blockOwnerRef)
+    const numEnts =
+      libredwg.dwg_dynapi_entity_data<number>(item, 'num_ents') ?? 0
+    const entsPtr = libredwg.dwg_dynapi_entity_data<number>(item, 'ents') ?? 0
+    const sortEntsPtr =
+      libredwg.dwg_dynapi_entity_data<number>(item, 'sort_ents') ?? 0
+
+    const ents: DwgSortentsTableEntry[] = []
+    if (numEnts > 0 && entsPtr && sortEntsPtr) {
+      // Use pointer arrays instead of dwg_ptr_to_object_ref_array: sort_ents[i]
+      // holds fresh $HANDSEED handles whose `obj` pointer is NULL, and broken
+      // DWGs may contain NULL entries in `ents` or `sort_ents`.
+      const entRefPtrs = libredwg.dwg_ptr_to_object_ref_ptr_array(
+        entsPtr,
+        numEnts
+      )
+      const sortRefPtrs = libredwg.dwg_ptr_to_object_ref_ptr_array(
+        sortEntsPtr,
+        numEnts
+      )
+      const count = Math.min(entRefPtrs.length, sortRefPtrs.length)
+      for (let i = 0; i < count; i++) {
+        const entRef = entRefPtrs[i]
+        const sortRef = sortRefPtrs[i]
+        if (!entRef || !sortRef) continue
+        if (!libredwg.dwg_ref_get_object(entRef)) continue
+        const entityHandle = this.refId(entRef)
+        const sortHandle = this.refId(sortRef)
+        if (!entityHandle || entityHandle === '0') continue
+        if (!sortHandle || sortHandle === '0') continue
+        ents.push({ entityHandle, sortHandle })
+      }
+    }
+
+    return {
+      ...commonAttrs,
+      blockOwnerHandle,
+      ents
     }
   }
 
