@@ -121,6 +121,10 @@ emscripten::val get_obj_value(const Dwg_Data *dwg, T _obj, const Dwg_DYNAPI_fiel
   } else if (strEQc (f->type, "RS") || strEQc (f->type, "BS")) {
     // INT16
     result.set("data", *reinterpret_cast<BITCODE_BS*>(&((char *)_obj)[f->offset]));
+  } else if (strEQc(f->type, "BSd") && f->size == sizeof(BITCODE_BSd)) {
+    // signed INT16 (e.g. DIMSTYLE.DIMLWD: -1 ByLayer, -2 ByBlock).
+    // The size check skips the inline array VERTEX_PFACE_FACE.vertind.
+    result.set("data", *reinterpret_cast<BITCODE_BSd*>(&((char *)_obj)[f->offset]));
   } else if (strEQc(f->type, "RD") || strEQc(f->type, "BD")) {
     // DOUBLE
     result.set("data", *reinterpret_cast<BITCODE_BD*>(&((char *)_obj)[f->offset]));
