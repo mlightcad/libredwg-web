@@ -3,6 +3,7 @@ import { DwgCommonTableEntry } from './table.js'
 export interface DwgDimStyleTableEntry extends DwgCommonTableEntry {
   DIMPOST?: string
   DIMAPOST?: string
+  /** Arrow block name; empty for the default closed filled arrow. */
   DIMBLK: string
   DIMBLK1: string
   DIMBLK2: string
@@ -65,8 +66,19 @@ export interface DwgDimStyleTableEntry extends DwgCommonTableEntry {
   DIMATFIT: number
   DIMTXSTY?: number
   DIMLDRBLK?: number
-  DIMLWD: number
-  DIMLWE: number
+  /**
+   * Dimension line lineweight: -1 = ByLayer, -2 = ByBlock, -3 = Default,
+   * otherwise hundredths of a millimeter. Absent before R2000.
+   */
+  DIMLWD?: number
+  /** Extension line lineweight. Same values as DIMLWD. */
+  DIMLWE?: number
+  /** Dimension line linetype name (R2007+); empty means ByBlock. */
+  DIMLTYPE?: string
+  /** First extension line linetype name (R2007+); empty means ByBlock. */
+  DIMLTEX1?: string
+  /** Second extension line linetype name (R2007+); empty means ByBlock. */
+  DIMLTEX2?: string
 
   DIMFXL: number
   DIMJOGANG: number

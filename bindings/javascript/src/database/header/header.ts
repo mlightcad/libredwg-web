@@ -467,8 +467,8 @@ export interface DwgHeader {
   /**
    * Dimension line lineweight
    * - -3 = Standard
-   * - -2 = ByLayer
-   * - -1 = ByBlock
+   * - -2 = ByBlock
+   * - -1 = ByLayer
    * - 0-211 = 100th of mm
    */
   DIMLWD?: number
@@ -476,8 +476,8 @@ export interface DwgHeader {
   /**
    * Extension line lineweight
    * - -3 = Standard
-   * - -2 = ByLayer
-   * - -1 = ByBlock
+   * - -2 = ByBlock
+   * - -1 = ByLayer
    * - 0-211 = 100th of mm
    */
   DIMLWE?: number

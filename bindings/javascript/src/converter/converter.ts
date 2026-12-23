@@ -92,6 +92,11 @@ export class LibreDwgConverter {
    * of LibreDWG's zeroed bit (which would mark every layer non-plottable).
    */
   private layerPlotFlagSupported = true
+  /**
+   * CELWEIGHT, DIMLWD and DIMLWE exist only since R2000. LibreDWG leaves them
+   * at 0 for older files, which would read as a 0.00 mm lineweight.
+   */
+  private lineweightSupported = true
 
   convert(data: Dwg_Data_Ptr) {
     this.entityConverter.clear()
@@ -146,6 +151,8 @@ export class LibreDwgConverter {
       classes: []
     }
     const libredwg = this.libredwg
+    this.lineweightSupported =
+      libredwg.dwg_get_version_type(data).version >= 0x16
     this.convertHeader(data, db.header)
     // Prefer the binary DWG version over ACADVER string compares (MC0.0 etc.).
     // Unknown/invalid (version 0) also defaults plotFlag to 1 below.
@@ -324,6 +331,12 @@ export class LibreDwgConverter {
   private convertHeader(data: Dwg_Data_Ptr, header: DwgHeader) {
     const libredwg = this.libredwg
     HEADER_VARIABLES.forEach(name => {
+      if (
+        !this.lineweightSupported &&
+        (name == 'CELWEIGHT' || name == 'DIMLWD' || name == 'DIMLWE')
+      ) {
+        return
+      }
       let var_name = name
       if (name == 'DIMBLK' || name == 'DIMBLK1' || name == 'DIMBLK2') {
         var_name = var_name + '_T'
@@ -723,14 +736,22 @@ export class LibreDwgConverter {
     const DIMTXSTY = libredwg.dwg_ref_get_absref(DIMTXSTY_Ptr) ?? undefined
     const DIMLDRBLK_Ptr = libredwg.dwg_dynapi_entity_data<number>(item, 'DIMLDRBLK')
     const DIMLDRBLK = libredwg.dwg_ref_get_absref(DIMLDRBLK_Ptr) ?? undefined
+    // Returns '' for a null handle, which means the default arrow or ByBlock.
+    const refName = (field: string): string => {
+      const ref = libredwg.dwg_dynapi_entity_data<number>(item, field)
+      return libredwg.dwg_ref_get_absref(ref) == null
+        ? ''
+        : (libredwg.dwg_ref_get_object_name(ref) ?? '')
+    }
 
     return {
       ...commonAttrs,
       DIMPOST: DIMPOST,
       DIMAPOST: DIMAPOST,
-      DIMBLK: DIMBLK_T,
-      DIMBLK1: DIMBLK1_T,
-      DIMBLK2: DIMBLK2_T,
+      // R2000+ stores arrow blocks as handles, older versions as names.
+      DIMBLK: DIMBLK_T || refName('DIMBLK'),
+      DIMBLK1: DIMBLK1_T || refName('DIMBLK1'),
+      DIMBLK2: DIMBLK2_T || refName('DIMBLK2'),
       DIMSCALE: DIMSCALE,
       DIMASZ: DIMASZ,
       DIMEXO: DIMEXO,
@@ -790,8 +811,11 @@ export class LibreDwgConverter {
       DIMATFIT: DIMATFIT,
       DIMTXSTY: DIMTXSTY,
       DIMLDRBLK: DIMLDRBLK,
-      DIMLWD: DIMLWD,
-      DIMLWE: DIMLWE,
+      DIMLWD: this.lineweightSupported ? DIMLWD : undefined,
+      DIMLWE: this.lineweightSupported ? DIMLWE : undefined,
+      DIMLTYPE: refName('DIMLTYPE'),
+      DIMLTEX1: refName('DIMLTEX1'),
+      DIMLTEX2: refName('DIMLTEX2'),
 
       DIMFXL: DIMFXL,
       DIMJOGANG: DIMJOGANG,
