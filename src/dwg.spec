@@ -3030,7 +3030,7 @@ DWG_ENTITY (TOLERANCE)
 
   FIELD_3DPOINT (ins_pt, 10);
   FIELD_3DPOINT (x_direction, 11);
-  DXF  { FIELD_BE (extrusion, 210); }
+  DXF { FIELD_BE (extrusion, 210); }
   else { FIELD_3DPOINT (extrusion, 210); }
   FIELD_T (text_value, 1);
 
