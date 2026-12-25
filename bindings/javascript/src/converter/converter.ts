@@ -1,4 +1,5 @@
 import {
+  DwgAlDimObjectContextDataObject,
   DwgAnnotScaleObjectContextDataObject,
   DwgAppIdEntry,
   DwgAssocActionObject,
@@ -11,6 +12,7 @@ import {
   DwgAssocNetworkObject,
   DwgAssocValueParam,
   DwgAssocVertexActionParamObject,
+  DwgBlkRefObjectContextDataObject,
   DwgBlockRecordTableEntry,
   DwgClass,
   DwgCommonObject,
@@ -33,6 +35,7 @@ import {
   DwgLineTypeElement,
   DwgLTypeTableEntry,
   DwgMLeaderStyleObject,
+  DwgMTextObjectContextDataObject,
   DwgPoint2D,
   DwgPoint3D,
   DwgScaleObject,
@@ -40,6 +43,7 @@ import {
   DwgSortentsTableObject,
   DwgSpatialFilterObject,
   DwgStyleTableEntry,
+  DwgTextObjectContextDataObject,
   DwgVPortTableEntry,
   DwgXRecordObject,
   HEADER_VARIABLES
@@ -108,8 +112,12 @@ export class LibreDwgConverter {
     this.ownerlessOrphanIndices = null
     this.orphanIndexDataPtr = data
     this.layerPlotFlagSupported = true
+    const alDimContexts: DwgAlDimObjectContextDataObject[] = []
+    const blkRefContexts: DwgBlkRefObjectContextDataObject[] = []
     const fcfContexts: DwgFcfObjectContextDataObject[] = []
     const leaderContexts: DwgLeaderObjectContextDataObject[] = []
+    const mtextContexts: DwgMTextObjectContextDataObject[] = []
+    const textContexts: DwgTextObjectContextDataObject[] = []
     const scales: DwgScaleObject[] = []
     const db: DwgDatabase = {
       tables: {
@@ -136,12 +144,14 @@ export class LibreDwgConverter {
         }
       },
       objects: {
+        ALDIMOBJECTCONTEXTDATA: alDimContexts,
         ASSOCNETWORK: [],
         ASSOCACTION: [],
         ASSOCDEPENDENCY: [],
         ASSOCARRAYACTIONBODY: [],
         ASSOCVERTEXACTIONPARAM: [],
         ASSOCEDGEACTIONPARAM: [],
+        BLKREFOBJECTCONTEXTDATA: blkRefContexts,
         DICTIONARY: [],
         FCFOBJECTCONTEXTDATA: fcfContexts,
         GROUP: [],
@@ -151,9 +161,11 @@ export class LibreDwgConverter {
         LAYOUT: [],
         LEADEROBJECTCONTEXTDATA: leaderContexts,
         MLEADERSTYLE: [],
+        MTEXTOBJECTCONTEXTDATA: mtextContexts,
         SCALE: scales,
         SORTENTSTABLE: [],
         SPATIAL_FILTER: [],
+        TEXTOBJECTCONTEXTDATA: textContexts,
         XRECORD: []
       },
       header: {},
@@ -301,9 +313,19 @@ export class LibreDwgConverter {
               fcfContexts.push(this.convertFcfObjectContextData(tio, obj))
               break
             case Dwg_Object_Type.DWG_TYPE_LEADEROBJECTCONTEXTDATA:
-              leaderContexts.push(
-                this.convertLeaderObjectContextData(tio, obj)
-              )
+              leaderContexts.push(this.convertLeaderObjectContextData(tio, obj))
+              break
+            case Dwg_Object_Type.DWG_TYPE_MTEXTOBJECTCONTEXTDATA:
+              mtextContexts.push(this.convertMTextObjectContextData(tio, obj))
+              break
+            case Dwg_Object_Type.DWG_TYPE_TEXTOBJECTCONTEXTDATA:
+              textContexts.push(this.convertTextObjectContextData(tio, obj))
+              break
+            case Dwg_Object_Type.DWG_TYPE_BLKREFOBJECTCONTEXTDATA:
+              blkRefContexts.push(this.convertBlkRefObjectContextData(tio, obj))
+              break
+            case Dwg_Object_Type.DWG_TYPE_ALDIMOBJECTCONTEXTDATA:
+              alDimContexts.push(this.convertAlDimObjectContextData(tio, obj))
               break
             case Dwg_Object_Type.DWG_TYPE_SCALE:
               scales.push(this.convertScale(tio, obj))
@@ -1616,6 +1638,130 @@ export class LibreDwgConverter {
       endPointProjection: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
         item,
         'endptproj'
+      )
+    }
+  }
+
+  private convertMTextObjectContextData(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr
+  ): DwgMTextObjectContextDataObject {
+    const libredwg = this.libredwg
+    const columnCount =
+      libredwg.dwg_dynapi_entity_data<number>(item, 'num_column_heights') ?? 0
+    const columnHeightsPtr = libredwg.dwg_dynapi_entity_data<number>(
+      item,
+      'column_heights'
+    )
+    return {
+      ...this.convertAnnotScaleObjectContextData(item, obj),
+      attachmentPoint:
+        libredwg.dwg_dynapi_entity_data<number>(item, 'attachment') ?? 0,
+      xAxisDirection: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+        item,
+        'x_axis_dir'
+      ),
+      insertionPoint: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+        item,
+        'ins_pt'
+      ),
+      rectWidth:
+        libredwg.dwg_dynapi_entity_data<number>(item, 'rect_width') ?? 0,
+      rectHeight:
+        libredwg.dwg_dynapi_entity_data<number>(item, 'rect_height') ?? 0,
+      extentsWidth:
+        libredwg.dwg_dynapi_entity_data<number>(item, 'extents_width') ?? 0,
+      extentsHeight:
+        libredwg.dwg_dynapi_entity_data<number>(item, 'extents_height') ?? 0,
+      columnType:
+        libredwg.dwg_dynapi_entity_data<number>(item, 'column_type') ?? 0,
+      columnCount,
+      columnWidth:
+        libredwg.dwg_dynapi_entity_data<number>(item, 'column_width') ?? 0,
+      columnGutter: libredwg.dwg_dynapi_entity_data<number>(item, 'gutter') ?? 0,
+      columnAutoHeight: !!libredwg.dwg_dynapi_entity_data<number>(
+        item,
+        'auto_height'
+      ),
+      columnFlowReversed: !!libredwg.dwg_dynapi_entity_data<number>(
+        item,
+        'flow_reversed'
+      ),
+      columnHeights:
+        columnCount > 0 && columnHeightsPtr
+          ? libredwg.dwg_ptr_to_double_array(columnHeightsPtr, columnCount)
+          : []
+    }
+  }
+
+  private convertTextObjectContextData(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr
+  ): DwgTextObjectContextDataObject {
+    const libredwg = this.libredwg
+    return {
+      ...this.convertAnnotScaleObjectContextData(item, obj),
+      horizontalMode:
+        libredwg.dwg_dynapi_entity_data<number>(item, 'horizontal_mode') ?? 0,
+      rotation: libredwg.dwg_dynapi_entity_data<number>(item, 'rotation') ?? 0,
+      insertionPoint: libredwg.dwg_dynapi_entity_data<DwgPoint2D>(
+        item,
+        'ins_pt'
+      ),
+      alignmentPoint: libredwg.dwg_dynapi_entity_data<DwgPoint2D>(
+        item,
+        'alignment_pt'
+      )
+    }
+  }
+
+  private convertBlkRefObjectContextData(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr
+  ): DwgBlkRefObjectContextDataObject {
+    const libredwg = this.libredwg
+    return {
+      ...this.convertAnnotScaleObjectContextData(item, obj),
+      rotation: libredwg.dwg_dynapi_entity_data<number>(item, 'rotation') ?? 0,
+      insertionPoint: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+        item,
+        'ins_pt'
+      ),
+      scaleFactor: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+        item,
+        'scale_factor'
+      )
+    }
+  }
+
+  private convertAlDimObjectContextData(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr
+  ): DwgAlDimObjectContextDataObject {
+    const libredwg = this.libredwg
+    const dimPtr =
+      item + libredwg.dwg_dynapi_entity_field_offset(item, 'dimension')
+    const dimVal = <T>(field: string) =>
+      libredwg.dwg_dynapi_subclass_data<T>(dimPtr, 'OCD_Dimension', field)
+    return {
+      ...this.convertAnnotScaleObjectContextData(item, obj),
+      blockHandle: this.refId(dimVal<number>('block')),
+      flag293: !!dimVal<number>('b293'),
+      textPosition: dimVal<DwgPoint2D>('def_pt'),
+      isDefaultTextPosition: !!dimVal<number>('is_def_textloc'),
+      textRotation: dimVal<number>('text_rotation') ?? 0,
+      dimtofl: !!dimVal<number>('dimtofl'),
+      dimsoxd: !!dimVal<number>('dimosxd'),
+      dimatfit: dimVal<number>('dimatfit') ?? 0,
+      dimtix: !!dimVal<number>('dimtix'),
+      dimtmove: dimVal<number>('dimtmove') ?? 0,
+      overrideCode: dimVal<number>('override_code') ?? 0,
+      hasArrow2: !!dimVal<number>('has_arrow2'),
+      flipArrow2: !!dimVal<number>('flip_arrow2'),
+      flipArrow1: !!dimVal<number>('flip_arrow1'),
+      dimensionLinePoint: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+        item,
+        'dimline_pt'
       )
     }
   }

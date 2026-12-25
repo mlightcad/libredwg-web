@@ -2,12 +2,14 @@ import { DwgClass } from './classes/index.js'
 import { DwgEntity } from './entities/index.js'
 import { DwgHeader } from './header/index.js'
 import {
+  DwgAlDimObjectContextDataObject,
   DwgAssocActionObject,
   DwgAssocArrayActionBodyObject,
   DwgAssocDependencyObject,
   DwgAssocEdgeActionParamObject,
   DwgAssocNetworkObject,
   DwgAssocVertexActionParamObject,
+  DwgBlkRefObjectContextDataObject,
   DwgDictionaryObject,
   DwgFcfObjectContextDataObject,
   DwgGroupObject,
@@ -17,9 +19,11 @@ import {
   DwgLayoutObject,
   DwgLeaderObjectContextDataObject,
   DwgMLeaderStyleObject,
+  DwgMTextObjectContextDataObject,
   DwgScaleObject,
   DwgSortentsTableObject,
   DwgSpatialFilterObject,
+  DwgTextObjectContextDataObject,
   DwgXRecordObject
 } from './objects/index.js'
 import {
@@ -44,6 +48,11 @@ export interface DwgDatabase {
     VPORT: DwgTable<DwgVPortTableEntry>
   }
   objects: {
+    /**
+     * Annotative aligned / linear dimension contexts
+     * (ACDB_ALDIMOBJECTCONTEXTDATA_CLASS).
+     */
+    ALDIMOBJECTCONTEXTDATA?: DwgAlDimObjectContextDataObject[]
     /** Associative networks (ACDBASSOCNETWORK). */
     ASSOCNETWORK: DwgAssocNetworkObject[]
     /** Associative actions (ACDBASSOCACTION). */
@@ -56,6 +65,8 @@ export interface DwgDatabase {
     ASSOCVERTEXACTIONPARAM: DwgAssocVertexActionParamObject[]
     /** Edge action parameters (ACDBASSOCEDGEACTIONPARAM). */
     ASSOCEDGEACTIONPARAM: DwgAssocEdgeActionParamObject[]
+    /** Annotative INSERT contexts (ACDB_BLKREFOBJECTCONTEXTDATA_CLASS). */
+    BLKREFOBJECTCONTEXTDATA?: DwgBlkRefObjectContextDataObject[]
     DICTIONARY: DwgDictionaryObject[]
     /** Annotative TOLERANCE contexts (ACDB_FCFOBJECTCONTEXTDATA_CLASS). */
     FCFOBJECTCONTEXTDATA?: DwgFcfObjectContextDataObject[]
@@ -67,10 +78,14 @@ export interface DwgDatabase {
     /** Annotative LEADER contexts (ACDB_LEADEROBJECTCONTEXTDATA_CLASS). */
     LEADEROBJECTCONTEXTDATA?: DwgLeaderObjectContextDataObject[]
     MLEADERSTYLE: DwgMLeaderStyleObject[]
+    /** Annotative MTEXT contexts (ACDB_MTEXTOBJECTCONTEXTDATA_CLASS). */
+    MTEXTOBJECTCONTEXTDATA?: DwgMTextObjectContextDataObject[]
     /** Annotation scales (ACAD_SCALELIST entries). */
     SCALE?: DwgScaleObject[]
     SORTENTSTABLE: DwgSortentsTableObject[]
     SPATIAL_FILTER: DwgSpatialFilterObject[]
+    /** Annotative TEXT contexts (ACDB_TEXTOBJECTCONTEXTDATA_CLASS). */
+    TEXTOBJECTCONTEXTDATA?: DwgTextObjectContextDataObject[]
     XRECORD: DwgXRecordObject[]
   }
   thumbnailImage?: Uint8Array

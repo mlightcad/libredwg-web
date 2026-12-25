@@ -65,6 +65,70 @@ ObjectDBX Classes
 281
      0
   0
+CLASS
+  1
+ACDB_MTEXTOBJECTCONTEXTDATA_CLASS
+  2
+AcDbMTextObjectContextData
+  3
+ObjectDBX Classes
+ 90
+     1153
+ 91
+     0
+280
+     0
+281
+     0
+  0
+CLASS
+  1
+ACDB_TEXTOBJECTCONTEXTDATA_CLASS
+  2
+AcDbTextObjectContextData
+  3
+ObjectDBX Classes
+ 90
+     1153
+ 91
+     0
+280
+     0
+281
+     0
+  0
+CLASS
+  1
+ACDB_BLKREFOBJECTCONTEXTDATA_CLASS
+  2
+AcDbBlkRefObjectContextData
+  3
+ObjectDBX Classes
+ 90
+     1153
+ 91
+     0
+280
+     0
+281
+     0
+  0
+CLASS
+  1
+ACDB_ALDIMOBJECTCONTEXTDATA_CLASS
+  2
+AcDbAlignedDimensionObjectContextData
+  3
+ObjectDBX Classes
+ 90
+     1153
+ 91
+     0
+280
+     0
+281
+     0
+  0
 ENDSEC
   0
 SECTION
@@ -379,7 +443,7 @@ BLOCK_RECORD
 100
 AcDbSymbolTable
  70
-     2
+     3
   0
 BLOCK_RECORD
   5
@@ -400,6 +464,16 @@ AcDbSymbolTableRecord
 AcDbBlockTableRecord
   2
 *PAPER_SPACE
+  0
+BLOCK_RECORD
+  5
+110
+100
+AcDbSymbolTableRecord
+100
+AcDbBlockTableRecord
+  2
+*D1
   0
 ENDTAB
   0
@@ -476,6 +550,44 @@ ENDBLK
 AcDbEntity
  67
      1
+  8
+0
+100
+AcDbBlockEnd
+  0
+BLOCK
+  5
+111
+330
+110
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockBegin
+  2
+*D1
+ 70
+     1
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+  3
+*D1
+  1
+
+  0
+ENDBLK
+  5
+112
+330
+110
+100
+AcDbEntity
   8
 0
 100
@@ -632,6 +744,22 @@ AcDbDictionary
 *A2
 350
 105
+  3
+*A3
+350
+120
+  3
+*A4
+350
+121
+  3
+*A5
+350
+122
+  3
+*A6
+350
+123
   0
 ACDB_FCFOBJECTCONTEXTDATA_CLASS
   5
@@ -729,6 +857,198 @@ AcDbAnnotScaleObjectContextData
  23
 2.0
  33
+0.0
+  0
+ACDB_MTEXTOBJECTCONTEXTDATA_CLASS
+  5
+120
+102
+{ACAD_REACTORS
+330
+103
+102
+}
+330
+103
+100
+AcDbObjectContextData
+ 70
+     4
+290
+     0
+100
+AcDbAnnotScaleObjectContextData
+340
+30
+ 70
+     5
+ 10
+1.0
+ 20
+0.0
+ 30
+0.0
+ 11
+3.0
+ 21
+4.0
+ 31
+0.0
+ 40
+20.0
+ 41
+6.0
+ 42
+18.5
+ 43
+5.5
+ 71
+     2
+ 72
+     2
+ 44
+9.0
+ 45
+1.5
+ 73
+     0
+ 74
+     0
+ 46
+3.0
+ 46
+2.5
+  0
+ACDB_TEXTOBJECTCONTEXTDATA_CLASS
+  5
+121
+102
+{ACAD_REACTORS
+330
+103
+102
+}
+330
+103
+100
+AcDbObjectContextData
+ 70
+     4
+290
+     0
+100
+AcDbAnnotScaleObjectContextData
+340
+30
+ 70
+     1
+ 50
+30.0
+ 10
+7.0
+ 20
+8.0
+ 11
+9.0
+ 21
+10.0
+  0
+ACDB_BLKREFOBJECTCONTEXTDATA_CLASS
+  5
+122
+102
+{ACAD_REACTORS
+330
+103
+102
+}
+330
+103
+100
+AcDbObjectContextData
+ 70
+     4
+290
+     0
+100
+AcDbAnnotScaleObjectContextData
+340
+30
+ 50
+90.0
+ 10
+2.0
+ 20
+3.0
+ 30
+0.0
+ 41
+2.0
+ 42
+2.0
+ 43
+1.0
+  0
+ACDB_ALDIMOBJECTCONTEXTDATA_CLASS
+  5
+123
+102
+{ACAD_REACTORS
+330
+103
+102
+}
+330
+103
+100
+AcDbObjectContextData
+ 70
+     4
+290
+     0
+100
+AcDbAnnotScaleObjectContextData
+340
+30
+100
+AcDbDimensionObjectContextData
+  2
+*D1
+293
+     1
+ 10
+4.0
+ 20
+5.0
+294
+     1
+140
+0.25
+298
+     1
+291
+     0
+ 70
+     1
+292
+     1
+ 71
+     0
+280
+     0
+295
+     1
+296
+     0
+297
+     1
+100
+AcDbAlignedDimensionObjectContextData
+ 11
+6.0
+ 21
+7.0
+ 31
 0.0
   0
 ENDSEC
