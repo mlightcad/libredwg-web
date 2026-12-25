@@ -16322,6 +16322,12 @@ dxf_entities_read (Bit_Chain *restrict dat, Dwg_Data *restrict dwg)
                 dxf_free_pair (pair);
               if (!pair)
                 return DWG_ERR_INVALIDDWG; // EOF
+              if (pair->value.s.ptr)
+                {
+                  strncpy (name, pair->value.s.ptr, 79);
+                  name[79] = '\0';
+                  entity_alias (name);
+                }
               continue; // re-check the while condition with the new 0 code
             }
           if (pair->code == 0 && pair->value.s.ptr)
