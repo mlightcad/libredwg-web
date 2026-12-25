@@ -1,4 +1,5 @@
 import {
+  DwgAnnotScaleObjectContextDataObject,
   DwgAppIdEntry,
   DwgAssocActionObject,
   DwgAssocActionParamObject,
@@ -18,6 +19,7 @@ import {
   DwgDictionaryObject,
   DwgDimStyleTableEntry,
   DwgEntity,
+  DwgFcfObjectContextDataObject,
   DwgGroupObject,
   DwgHeader,
   DwgImageDefObject,
@@ -32,6 +34,7 @@ import {
   DwgMLeaderStyleObject,
   DwgPoint2D,
   DwgPoint3D,
+  DwgScaleObject,
   DwgSortentsTableEntry,
   DwgSortentsTableObject,
   DwgSpatialFilterObject,
@@ -104,6 +107,9 @@ export class LibreDwgConverter {
     this.ownerlessOrphanIndices = null
     this.orphanIndexDataPtr = data
     this.layerPlotFlagSupported = true
+    const fcfContexts: DwgFcfObjectContextDataObject[] = []
+    const leaderContexts: DwgAnnotScaleObjectContextDataObject[] = []
+    const scales: DwgScaleObject[] = []
     const db: DwgDatabase = {
       tables: {
         APPID: {
@@ -136,12 +142,15 @@ export class LibreDwgConverter {
         ASSOCVERTEXACTIONPARAM: [],
         ASSOCEDGEACTIONPARAM: [],
         DICTIONARY: [],
+        FCFOBJECTCONTEXTDATA: fcfContexts,
         GROUP: [],
         IMAGEDEF: [],
         LAYER_FILTER: [],
         LAYER_INDEX: [],
         LAYOUT: [],
+        LEADEROBJECTCONTEXTDATA: leaderContexts,
         MLEADERSTYLE: [],
+        SCALE: scales,
         SORTENTSTABLE: [],
         SPATIAL_FILTER: [],
         XRECORD: []
@@ -286,6 +295,17 @@ export class LibreDwgConverter {
               db.objects.ASSOCEDGEACTIONPARAM.push(
                 this.convertAssocEdgeActionParam(tio, obj)
               )
+              break
+            case Dwg_Object_Type.DWG_TYPE_FCFOBJECTCONTEXTDATA:
+              fcfContexts.push(this.convertFcfObjectContextData(tio, obj))
+              break
+            case Dwg_Object_Type.DWG_TYPE_LEADEROBJECTCONTEXTDATA:
+              leaderContexts.push(
+                this.convertAnnotScaleObjectContextData(tio, obj)
+              )
+              break
+            case Dwg_Object_Type.DWG_TYPE_SCALE:
+              scales.push(this.convertScale(tio, obj))
               break
             default:
               break
@@ -1535,6 +1555,57 @@ export class LibreDwgConverter {
       ...(cloning != null ? { cloning } : {}),
       ...(extensionDictionary ? { extensionDictionary } : {}),
       data
+    }
+  }
+
+  private convertAnnotScaleObjectContextData(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr
+  ): DwgAnnotScaleObjectContextDataObject {
+    const libredwg = this.libredwg
+    return {
+      ...this.getCommonObjectAttrs(obj),
+      classVersion:
+        libredwg.dwg_dynapi_entity_data<number>(item, 'class_version') ?? 0,
+      isDefault: !!libredwg.dwg_dynapi_entity_data<number>(item, 'is_default'),
+      scaleHandle: this.refId(
+        libredwg.dwg_dynapi_entity_data<number>(item, 'scale')
+      )
+    }
+  }
+
+  private convertFcfObjectContextData(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr
+  ): DwgFcfObjectContextDataObject {
+    const libredwg = this.libredwg
+    return {
+      ...this.convertAnnotScaleObjectContextData(item, obj),
+      location: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(item, 'location'),
+      horizontalDirection: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+        item,
+        'horiz_dir'
+      )
+    }
+  }
+
+  private convertScale(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr
+  ): DwgScaleObject {
+    const libredwg = this.libredwg
+    return {
+      ...this.getCommonObjectAttrs(obj),
+      flag: libredwg.dwg_dynapi_entity_data<number>(item, 'flag') ?? 0,
+      name: libredwg.dwg_dynapi_entity_data<string>(item, 'name') ?? '',
+      paperUnits:
+        libredwg.dwg_dynapi_entity_data<number>(item, 'paper_units') ?? 1,
+      drawingUnits:
+        libredwg.dwg_dynapi_entity_data<number>(item, 'drawing_units') ?? 1,
+      isUnitScale: !!libredwg.dwg_dynapi_entity_data<number>(
+        item,
+        'is_unit_scale'
+      )
     }
   }
 

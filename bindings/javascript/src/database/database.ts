@@ -2,6 +2,7 @@ import { DwgClass } from './classes/index.js'
 import { DwgEntity } from './entities/index.js'
 import { DwgHeader } from './header/index.js'
 import {
+  DwgAnnotScaleObjectContextDataObject,
   DwgAssocActionObject,
   DwgAssocArrayActionBodyObject,
   DwgAssocDependencyObject,
@@ -9,12 +10,14 @@ import {
   DwgAssocNetworkObject,
   DwgAssocVertexActionParamObject,
   DwgDictionaryObject,
+  DwgFcfObjectContextDataObject,
   DwgGroupObject,
   DwgImageDefObject,
   DwgLayerFilterObject,
   DwgLayerIndexObject,
   DwgLayoutObject,
   DwgMLeaderStyleObject,
+  DwgScaleObject,
   DwgSortentsTableObject,
   DwgSpatialFilterObject,
   DwgXRecordObject
@@ -54,12 +57,18 @@ export interface DwgDatabase {
     /** Edge action parameters (ACDBASSOCEDGEACTIONPARAM). */
     ASSOCEDGEACTIONPARAM: DwgAssocEdgeActionParamObject[]
     DICTIONARY: DwgDictionaryObject[]
+    /** Annotative TOLERANCE contexts (ACDB_FCFOBJECTCONTEXTDATA_CLASS). */
+    FCFOBJECTCONTEXTDATA?: DwgFcfObjectContextDataObject[]
     GROUP: DwgGroupObject[]
     IMAGEDEF: DwgImageDefObject[]
     LAYER_FILTER: DwgLayerFilterObject[]
     LAYER_INDEX: DwgLayerIndexObject[]
     LAYOUT: DwgLayoutObject[]
+    /** Annotative LEADER contexts (ACDB_LEADEROBJECTCONTEXTDATA_CLASS). */
+    LEADEROBJECTCONTEXTDATA?: DwgAnnotScaleObjectContextDataObject[]
     MLEADERSTYLE: DwgMLeaderStyleObject[]
+    /** Annotation scales (ACAD_SCALELIST entries). */
+    SCALE?: DwgScaleObject[]
     SORTENTSTABLE: DwgSortentsTableObject[]
     SPATIAL_FILTER: DwgSpatialFilterObject[]
     XRECORD: DwgXRecordObject[]
