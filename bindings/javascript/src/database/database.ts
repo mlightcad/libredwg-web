@@ -2,7 +2,6 @@ import { DwgClass } from './classes/index.js'
 import { DwgEntity } from './entities/index.js'
 import { DwgHeader } from './header/index.js'
 import {
-  DwgAnnotScaleObjectContextDataObject,
   DwgAssocActionObject,
   DwgAssocArrayActionBodyObject,
   DwgAssocDependencyObject,
@@ -16,6 +15,7 @@ import {
   DwgLayerFilterObject,
   DwgLayerIndexObject,
   DwgLayoutObject,
+  DwgLeaderObjectContextDataObject,
   DwgMLeaderStyleObject,
   DwgScaleObject,
   DwgSortentsTableObject,
@@ -65,7 +65,7 @@ export interface DwgDatabase {
     LAYER_INDEX: DwgLayerIndexObject[]
     LAYOUT: DwgLayoutObject[]
     /** Annotative LEADER contexts (ACDB_LEADEROBJECTCONTEXTDATA_CLASS). */
-    LEADEROBJECTCONTEXTDATA?: DwgAnnotScaleObjectContextDataObject[]
+    LEADEROBJECTCONTEXTDATA?: DwgLeaderObjectContextDataObject[]
     MLEADERSTYLE: DwgMLeaderStyleObject[]
     /** Annotation scales (ACAD_SCALELIST entries). */
     SCALE?: DwgScaleObject[]

@@ -11,7 +11,7 @@ const packageRoot = join(__dirname, '..')
 const wasmDir = join(packageRoot, 'wasm')
 const fixtureDxf = join(__dirname, 'fixtures/annotative-tolerance.dxf')
 
-test('exports annotative TOLERANCE contexts (FCFOBJECTCONTEXTDATA)', async () => {
+test('exports annotative TOLERANCE and LEADER contexts', async () => {
   const libredwg = await LibreDwg.create(wasmDir)
   const ptr = libredwg.dwg_read_data(
     readFileSync(fixtureDxf),
@@ -47,6 +47,25 @@ test('exports annotative TOLERANCE contexts (FCFOBJECTCONTEXTDATA)', async () =>
     assert.equal(scale.drawingUnits, 1)
     assert.equal(scale.isUnitScale, false)
     assert.equal(scale.flag, 0)
+
+    const leaders = database.objects.LEADEROBJECTCONTEXTDATA
+    assert.equal(leaders?.length, 1)
+    const [leader] = leaders
+    assert.equal(leader.handle, '105')
+    assert.equal(leader.ownerHandle, '103')
+    assert.equal(leader.classVersion, 3)
+    assert.equal(leader.isDefault, false)
+    assert.equal(leader.scaleHandle, '30')
+    assert.deepEqual(leader.points, [
+      { x: 0, y: 0, z: 0 },
+      { x: 5, y: 2, z: 0 },
+      { x: 8, y: 2, z: 0 }
+    ])
+    assert.equal(leader.flag290, true)
+    assert.deepEqual(leader.xDirection, { x: 1, y: 0, z: 0 })
+    assert.deepEqual(leader.insertionPointOffset, { x: 0.5, y: 0.25, z: 0 })
+    assert.deepEqual(leader.endPointProjection, { x: 8, y: 2, z: 0 })
+    assert.equal(annotationScales?.entries['*A2'], leader.handle)
   } finally {
     libredwg.dwg_free(ptr)
   }

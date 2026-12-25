@@ -36,3 +36,30 @@ export interface DwgFcfObjectContextDataObject
    */
   horizontalDirection: DwgPoint3D
 }
+
+/**
+ * Annotative LEADER context (`ACDB_LEADEROBJECTCONTEXTDATA_CLASS`).
+ */
+export interface DwgLeaderObjectContextDataObject
+  extends DwgAnnotScaleObjectContextDataObject {
+  /**
+   * Leader vertices at this scale (DXF group 10).
+   */
+  points: DwgPoint3D[]
+  /**
+   * Flag (DXF group 290).
+   */
+  flag290: boolean
+  /**
+   * Leader X direction at this scale (DXF group 11).
+   */
+  xDirection: DwgPoint3D
+  /**
+   * Offset from the annotation block insertion point (DXF group 12).
+   */
+  insertionPointOffset: DwgPoint3D
+  /**
+   * Projected end point (DXF group 13).
+   */
+  endPointProjection: DwgPoint3D
+}

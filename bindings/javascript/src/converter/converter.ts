@@ -29,6 +29,7 @@ import {
   DwgLayerTableEntry,
   DwgLayoutObject,
   DwgLayoutPlotSettings,
+  DwgLeaderObjectContextDataObject,
   DwgLineTypeElement,
   DwgLTypeTableEntry,
   DwgMLeaderStyleObject,
@@ -108,7 +109,7 @@ export class LibreDwgConverter {
     this.orphanIndexDataPtr = data
     this.layerPlotFlagSupported = true
     const fcfContexts: DwgFcfObjectContextDataObject[] = []
-    const leaderContexts: DwgAnnotScaleObjectContextDataObject[] = []
+    const leaderContexts: DwgLeaderObjectContextDataObject[] = []
     const scales: DwgScaleObject[] = []
     const db: DwgDatabase = {
       tables: {
@@ -301,7 +302,7 @@ export class LibreDwgConverter {
               break
             case Dwg_Object_Type.DWG_TYPE_LEADEROBJECTCONTEXTDATA:
               leaderContexts.push(
-                this.convertAnnotScaleObjectContextData(tio, obj)
+                this.convertLeaderObjectContextData(tio, obj)
               )
               break
             case Dwg_Object_Type.DWG_TYPE_SCALE:
@@ -1585,6 +1586,36 @@ export class LibreDwgConverter {
       horizontalDirection: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
         item,
         'horiz_dir'
+      )
+    }
+  }
+
+  private convertLeaderObjectContextData(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr
+  ): DwgLeaderObjectContextDataObject {
+    const libredwg = this.libredwg
+    const numPoints =
+      libredwg.dwg_dynapi_entity_data<number>(item, 'num_points') ?? 0
+    const pointsPtr = libredwg.dwg_dynapi_entity_data<number>(item, 'points')
+    return {
+      ...this.convertAnnotScaleObjectContextData(item, obj),
+      points:
+        numPoints > 0 && pointsPtr
+          ? libredwg.dwg_ptr_to_point3d_array(pointsPtr, numPoints)
+          : [],
+      flag290: !!libredwg.dwg_dynapi_entity_data<number>(item, 'b290'),
+      xDirection: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+        item,
+        'x_direction'
+      ),
+      insertionPointOffset: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+        item,
+        'inspt_offset'
+      ),
+      endPointProjection: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
+        item,
+        'endptproj'
       )
     }
   }
