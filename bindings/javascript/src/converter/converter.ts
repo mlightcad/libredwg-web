@@ -69,6 +69,7 @@ import {
   idToString,
   isModelSpace,
   isPaperSpace,
+  renameRepeatedAnonymousBlocks,
   uint8ArrayToHexString
 } from './utils.js'
 
@@ -183,6 +184,7 @@ export class LibreDwgConverter {
     this.convertClasses(data, db.classes)
     this.entityConverter.setClasses(db.classes)
     const num_objects = libredwg.dwg_get_num_objects(data)
+    const blockNames = new Map<Dwg_Object_Ptr, string>()
 
     for (let i = 0; i < num_objects; i++) {
       const obj = libredwg.dwg_get_object(data, i)
@@ -191,6 +193,9 @@ export class LibreDwgConverter {
         if (tio) {
           const fixedtype = libredwg.dwg_object_get_fixedtype(obj)
           switch (fixedtype) {
+            case Dwg_Object_Type.DWG_TYPE_BLOCK_HEADER:
+              blockNames.set(obj, this.getBlockName(tio))
+              break
             case Dwg_Object_Type.DWG_TYPE_LAYER:
               {
                 const layer = this.convertLayer(tio, obj)
@@ -211,6 +216,8 @@ export class LibreDwgConverter {
         }
       }
     }
+    // Entities refer to blocks by name, so settle the names before converting them.
+    this.entityConverter.renamedBlocks = renameRepeatedAnonymousBlocks(blockNames)
 
     for (let i = 0; i < num_objects; i++) {
       const obj = libredwg.dwg_get_object(data, i)
@@ -435,19 +442,24 @@ export class LibreDwgConverter {
     }
   }
 
+  private getBlockName(item: Dwg_Object_Object_Ptr): string {
+    const libredwg = this.libredwg
+    // The BLOCK_HEADER has only the abbrevated name, but we want "*D30" instead of "*D".
+    // So get full name from BLOCK entity.
+    return (
+      libredwg.dwg_entity_block_header_get_block(item).name ||
+      libredwg.dwg_dynapi_entity_data<string>(item, 'name')
+    )
+  }
+
   private convertBlockRecord(
     item: Dwg_Object_Object_Ptr,
     obj: Dwg_Object_Ptr
   ): DwgBlockRecordTableEntry {
     const libredwg = this.libredwg
     const commonAttrs = this.getCommonTableEntryAttrs(item, obj)
-
-    // The BLOCK_HEADER has only the abbrevated name, but we want "*D30" instead of "*D".
-    // So get full name from BLOCK entity.
-    const block = libredwg.dwg_entity_block_header_get_block(item)
-    if (block.name) {
-      commonAttrs.name = block.name
-    }
+    commonAttrs.name =
+      this.entityConverter.renamedBlocks.get(obj) ?? this.getBlockName(item)
 
     // The number of entities
     const num_owned = libredwg.dwg_dynapi_entity_data<number>(item, 'num_owned')

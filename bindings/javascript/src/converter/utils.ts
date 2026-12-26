@@ -12,6 +12,50 @@ export const isPaperSpace = (name: string) => {
 }
 
 /**
+ * Picks new names for block records whose anonymous name (`*U12`, `*D`) is
+ * already taken by an earlier record. A DWG refers to blocks by handle, so two
+ * different blocks can share an anonymous name, but DwgDatabase refers to them
+ * by name.
+ *
+ * As LibreDWG does for pre-R13 files, a repeat gets the number after the
+ * highest one used with the same letter. All other names are left alone.
+ *
+ * @param blocks - Block names in file order, keyed by block record.
+ * @returns New names, only for the records that need one.
+ */
+export function renameRepeatedAnonymousBlocks<T>(
+  blocks: Map<T, string>
+): Map<T, string> {
+  const used = new Set<string>()
+  const highest = new Map<string, number>()
+  const repeats: { block: T; letter: string }[] = []
+  blocks.forEach((name, block) => {
+    // Consumers compare block names trimmed and case-insensitively.
+    const key = (name ?? '').trim().toUpperCase()
+    const match = /^\*([A-Z])(\d*)$/.exec(key)
+    if (match) {
+      const letter = match[1]
+      const number = Number(match[2])
+      // Do not count on from absurd numbers, a double would lose precision.
+      if (number <= 0xffffffff) {
+        highest.set(letter, Math.max(highest.get(letter) ?? 0, number))
+      }
+      if (used.has(key)) repeats.push({ block, letter })
+    }
+    used.add(key)
+  })
+
+  const renamed = new Map<T, string>()
+  repeats.forEach(({ block, letter }) => {
+    let number = (highest.get(letter) ?? 0) + 1
+    while (used.has(`*${letter}${number}`)) number++
+    highest.set(letter, number)
+    renamed.set(block, `*${letter}${number}`)
+  })
+  return renamed
+}
+
+/**
  * Invent DXF group 69 (`viewportId`) per owning layout / paper-space block.
  *
  * R13+ DWG does not store 68/69. Mirror LibreDWG DXF export (GH #1406): restart
