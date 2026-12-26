@@ -1571,6 +1571,17 @@ export class LibreDwg {
   }
 
   /**
+   * Returns the next entity in the drawing or null: the linked one in R13-R2000,
+   * otherwise the next one in the file.
+   * @group Dwg_Object Methods
+   * @param ptr Pointer to the current entity.
+   * @returns Returns the next entity in the drawing or null.
+   */
+  dwg_next_entity(ptr: Dwg_Object_Ptr): Dwg_Object_Ptr {
+    return this.wasmInstance.dwg_next_entity(ptr)
+  }
+
+  /**
    * Returns text style name of one Dwg_Entity_MTEXT instance.
    * @group Dwg_Entity_MTEXT Methods
    * @param ptr Pointer to one Dwg_Entity_MTEXT instance.
