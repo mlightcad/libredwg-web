@@ -14,6 +14,7 @@ import {
   DwgAssocVertexActionParamObject,
   DwgBlkRefObjectContextDataObject,
   DwgBlockRecordTableEntry,
+  DwgBlockRepresentationObject,
   DwgClass,
   DwgCommonObject,
   DwgCommonTableEntry,
@@ -118,6 +119,7 @@ export class LibreDwgConverter {
     const leaderContexts: DwgLeaderObjectContextDataObject[] = []
     const mtextContexts: DwgMTextObjectContextDataObject[] = []
     const textContexts: DwgTextObjectContextDataObject[] = []
+    const blockRepresentations: DwgBlockRepresentationObject[] = []
     const scales: DwgScaleObject[] = []
     const db: DwgDatabase = {
       tables: {
@@ -152,6 +154,7 @@ export class LibreDwgConverter {
         ASSOCVERTEXACTIONPARAM: [],
         ASSOCEDGEACTIONPARAM: [],
         BLKREFOBJECTCONTEXTDATA: blkRefContexts,
+        BLOCKREPRESENTATION: blockRepresentations,
         DICTIONARY: [],
         FCFOBJECTCONTEXTDATA: fcfContexts,
         GROUP: [],
@@ -326,6 +329,11 @@ export class LibreDwgConverter {
               break
             case Dwg_Object_Type.DWG_TYPE_ALDIMOBJECTCONTEXTDATA:
               alDimContexts.push(this.convertAlDimObjectContextData(tio, obj))
+              break
+            case Dwg_Object_Type.DWG_TYPE_BLOCKREPRESENTATION:
+              blockRepresentations.push(
+                this.convertBlockRepresentation(tio, obj)
+              )
               break
             case Dwg_Object_Type.DWG_TYPE_SCALE:
               scales.push(this.convertScale(tio, obj))
@@ -1762,6 +1770,20 @@ export class LibreDwgConverter {
       dimensionLinePoint: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
         item,
         'dimline_pt'
+      )
+    }
+  }
+
+  private convertBlockRepresentation(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr
+  ): DwgBlockRepresentationObject {
+    const libredwg = this.libredwg
+    return {
+      ...this.getCommonObjectAttrs(obj),
+      flag: libredwg.dwg_dynapi_entity_data<number>(item, 'flag') ?? 0,
+      blockHandle: this.refId(
+        libredwg.dwg_dynapi_entity_data<number>(item, 'block')
       )
     }
   }
