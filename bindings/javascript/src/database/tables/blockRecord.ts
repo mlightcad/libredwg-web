@@ -20,6 +20,18 @@ export interface DwgBlockRecordTableEntry extends DwgCommonTableEntry {
    */
   flags: number
   /**
+   * Path of the xref drawing as stored in the file, absolute or relative (DXF group 1). Only
+   * for external references (flags 4 and 8). Missing if the path is empty or LibreDWG doesn't
+   * have it in the block header (DWG before R13, some DXF files). In a DXF it can also be the
+   * path of another xref, because LibreDWG mixes up some block records.
+   */
+  xrefPath?: string
+  /**
+   * True if the external reference is unloaded (Unload in AutoCAD). Otherwise missing: the
+   * xref is loaded, or LibreDWG doesn't read its state (DWG before R2000, DXF).
+   */
+  isUnloaded?: boolean
+  /**
    * Base point
    */
   basePoint: DwgPoint3D
