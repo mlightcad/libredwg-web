@@ -4,7 +4,8 @@ import { DwgCommonTableEntry } from './table.js'
 
 export interface DwgBlockRecordTableEntry extends DwgCommonTableEntry {
   /**
-   * Block name
+   * Block name. If an anonymous name (`*U12`) repeats in the file, later records get a new
+   * number, and so do the INSERT and DIMENSION entities that refer to them.
    */
   name: string
   /**

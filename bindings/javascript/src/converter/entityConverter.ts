@@ -148,6 +148,8 @@ export class LibreEntityConverter {
   libredwg: LibreDwgEx
   layers: Map<string, string> = new Map()
   ltypes: Map<string, string> = new Map()
+  /** New names of block records that repeat an anonymous name, by BLOCK_HEADER. */
+  renamedBlocks: Map<Dwg_Object_Ptr, string> = new Map()
   classes: DwgClassLookup[] = []
   unknownEntityCount: number
   invalidMeshCount: number
@@ -184,6 +186,7 @@ export class LibreEntityConverter {
   clear() {
     this.layers.clear()
     this.ltypes.clear()
+    this.renamedBlocks.clear()
     this.classes = []
     this.unknownEntityCount = 0
     this.invalidMeshCount = 0
@@ -1266,6 +1269,7 @@ export class LibreEntityConverter {
           libredwg.dwg_object_to_object_tio(block_header_obj)
         if (block_header_tio) {
           name =
+            this.renamedBlocks.get(block_header_obj) ??
             libredwg.dwg_entity_block_header_get_block(block_header_tio).name
         }
       }
@@ -3003,7 +3007,10 @@ export class LibreEntityConverter {
   ): DwgDimensionCommonAttributes {
     const libredwg = this.libredwg
     const version = libredwg.dwg_dynapi_entity_data<number>(entity, 'class_version')
-    const name = libredwg.dwg_entity_get_block_name(entity, 'block')
+    const block_ref = libredwg.dwg_dynapi_entity_data<number>(entity, 'block')
+    const name =
+      this.renamedBlocks.get(libredwg.dwg_ref_get_object(block_ref)) ??
+      libredwg.dwg_entity_get_block_name(entity, 'block')
     const definitionPoint = libredwg.dwg_dynapi_entity_data<DwgPoint3D>(entity, 'def_pt')
     const textPoint = libredwg.dwg_dynapi_entity_data<DwgPoint2D>(entity, 'text_midpt')
     const attachmentPoint = libredwg.dwg_dynapi_entity_data<number>(entity, 'attachmentPoint')
