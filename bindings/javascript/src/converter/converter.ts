@@ -461,6 +461,20 @@ export class LibreDwgConverter {
     const layout_ptr = libredwg.dwg_dynapi_entity_data<number>(item, 'layout')
     const layout = (libredwg.dwg_ref_get_id(layout_ptr) ?? '')
 
+    // Ordinary blocks can have a text in xref_pname and the xref_loaded bit too,
+    // but neither means anything there.
+    let xrefPath: string | undefined
+    let isUnloaded: boolean | undefined
+    if (flags & (4 | 8)) {
+      xrefPath =
+        libredwg.dwg_dynapi_entity_data<string>(item, 'xref_pname') || undefined
+      // Despite its name, xref_loaded is 0 for a loaded xref. It is also 0 if
+      // LibreDWG doesn't read it (DWG before R2000, DXF), so 0 is not reported.
+      isUnloaded =
+        libredwg.dwg_dynapi_entity_data<number>(item, 'xref_loaded') === 1 ||
+        undefined
+    }
+
     let bmpPreview: string | undefined
     const bmpPreviewBinaryData =
       libredwg.dwg_entity_block_header_get_preview(item)
@@ -522,6 +536,8 @@ export class LibreDwgConverter {
     return {
       ...commonAttrs,
       flags: flags,
+      xrefPath: xrefPath,
+      isUnloaded: isUnloaded,
       description: description,
       basePoint: basePoint,
       layout: layout,
