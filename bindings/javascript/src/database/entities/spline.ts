@@ -4,6 +4,17 @@ import { DwgEntity } from './entity.js'
 export interface DwgSplineEntity extends DwgEntity {
   type: 'SPLINE'
   normal?: DwgPoint3D
+  /**
+   * Spline flag (bit-coded), as in DXF group 70:
+   * - 1: Closed spline
+   * - 2: Periodic spline
+   * - 4: Rational spline
+   * - 8: Planar
+   * - 16: Linear (planar bit is also set)
+   *
+   * Splines created from fit points also have bits 32 and 1024, which the DXF
+   * reference does not list.
+   */
   flag: number
   degree: number
   numberOfKnots: number
