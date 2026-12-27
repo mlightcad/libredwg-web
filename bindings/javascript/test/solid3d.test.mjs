@@ -75,6 +75,7 @@ test('falls back to AcDs for UNKNOWN SURFACE and ignores other unknowns', async 
     dwg_dynapi_entity_data: () => undefined,
     dwg_dynapi_entity_field_offset: () => -1,
     dwg_ref_get_id: () => undefined,
+    dwg_entity_get_preview: () => null,
     dwg_object_get_acds_sab: () => {
       lookups++
       return payload.slice()
