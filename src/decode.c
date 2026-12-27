@@ -7119,11 +7119,12 @@ decode_r11_auxheader (Bit_Chain *restrict dat, Dwg_Data *restrict dwg)
 
 // sentinel on begin and end is part of this decoding in case of R11
 // start and end addresses are without sentinel
-int
-decode_preR13_entities (BITCODE_RL start, BITCODE_RL end,
-                        unsigned num_entities, BITCODE_RL size,
-                        Bit_Chain *restrict dat, Dwg_Data *restrict dwg,
-                        const EntitySectionIndexR11 entity_section)
+static int
+decode_preR13_entities_section (BITCODE_RL start, BITCODE_RL end,
+                                unsigned num_entities, BITCODE_RL size,
+                                Bit_Chain *restrict dat,
+                                Dwg_Data *restrict dwg,
+                                const EntitySectionIndexR11 entity_section)
 {
   int error = 0;
   BITCODE_BL num = dwg->num_objects;
@@ -7170,7 +7171,7 @@ decode_preR13_entities (BITCODE_RL start, BITCODE_RL end,
           _hdr = hdr->tio.object->tio.BLOCK_HEADER;
           _hdr->block_offset_r11 = (BITCODE_RL)-1;
           if (!hdr->handle.value)
-            hdr->handle.value = dwg_next_handle (dwg);
+            hdr->handle.value = decode_preR13_next_handle (dwg);
           hdr_handle = hdr->handle.value;
           LOG_TRACE ("owned by BLOCK %s (" FORMAT_HV ")\n", _hdr->name,
                      hdr_handle);
@@ -7183,7 +7184,7 @@ decode_preR13_entities (BITCODE_RL start, BITCODE_RL end,
           if (ps && ps->fixedtype == DWG_TYPE_BLOCK_HEADER)
             {
               if (!ps->handle.value)
-                ps->handle.value = dwg_next_handle (dwg);
+                ps->handle.value = decode_preR13_next_handle (dwg);
               ps_hdr_index = ps->index;
               ps_hdr = ps->tio.object->tio.BLOCK_HEADER;
               ps_hdr_handle = ps->handle.value;
@@ -7376,7 +7377,8 @@ decode_preR13_entities (BITCODE_RL start, BITCODE_RL end,
                             hdr_index = o->index;
                             _hdr = o->tio.object->tio.BLOCK_HEADER;
                             if (!obj->handle.value)
-                              obj->handle.value = dwg_next_handle (dwg);
+                              obj->handle.value
+                                  = decode_preR13_next_handle (dwg);
                             if (!_hdr->block_entity)
                               _hdr->block_entity = dwg_add_handleref (
                                   dwg, 3, obj->handle.value, obj);
@@ -7743,7 +7745,7 @@ decode_preR13_entities (BITCODE_RL start, BITCODE_RL end,
                   ehdr_handle = ps_hdr_handle;
                 }
               if (!obj->handle.value)
-                obj->handle.value = dwg_next_handle (dwg);
+                obj->handle.value = decode_preR13_next_handle (dwg);
               ref = dwg_add_handleref (dwg, 3, obj->handle.value, ehdr);
               // if (dwg->dirty_refs)
               // find ehdr_data again from ehdr_handle
@@ -7804,6 +7806,23 @@ decode_preR13_entities (BITCODE_RL start, BITCODE_RL end,
   LOG_INFO ("==========================================\n");
   LOG_TRACE ("%s: end\n", entities_section[entity_section]);
 
+  return error;
+}
+
+int
+decode_preR13_entities (BITCODE_RL start, BITCODE_RL end,
+                        unsigned num_entities, BITCODE_RL size,
+                        Bit_Chain *restrict dat, Dwg_Data *restrict dwg,
+                        const EntitySectionIndexR11 entity_section)
+{
+  int error;
+  // scan all handles only once, not per entity (GHSA-px96-gm47-fccm).
+  // next wraps to 0 if the max. handle is UINT64_MAX
+  BITCODE_RLL next = dwg_next_handle (dwg);
+  dwg->next_handle_r11 = next ? next : UINT64_MAX;
+  error = decode_preR13_entities_section (start, end, num_entities, size, dat,
+                                          dwg, entity_section);
+  dwg->next_handle_r11 = 0;
   return error;
 }
 
