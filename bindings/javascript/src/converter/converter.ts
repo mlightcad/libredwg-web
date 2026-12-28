@@ -971,14 +971,15 @@ export class LibreDwgConverter {
   private convertLineTypePattern(dashes: Dwg_LTYPE_Dash[]) {
     const patterns: DwgLineTypeElement[] = []
     dashes.forEach(dash => {
+      const styleObjectId = this.refId(dash.style)
       patterns.push({
         elementLength: dash.length || 0,
         // DXF 74: 1=absolute rotation, 2=text, 4=shape
         elementTypeFlag: dash.shape_flag || 0,
         // DXF 75: shape number (when flag has bit 4)
         shapeNumber: dash.complex_shapecode,
-        // TODO: convert style handle to style object id
-        // styleObjectId: dash.style,
+        // DXF 340: referenced text style or shape file
+        ...(styleObjectId !== '0' ? { styleObjectId } : {}),
         scale: dash.scale,
         rotation: dash.rotation,
         offsetX: dash.x_offset,
