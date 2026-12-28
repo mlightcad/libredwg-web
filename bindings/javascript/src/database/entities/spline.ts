@@ -11,9 +11,12 @@ export interface DwgSplineEntity extends DwgEntity {
    * - 4: Rational spline
    * - 8: Planar
    * - 16: Linear (planar bit is also set)
-   *
-   * Splines created from fit points also have bits 32 and 1024, which the DXF
-   * reference does not list.
+   * - 32: Chord knot parameterization
+   * - 64: Square root chord knot parameterization
+   * - 128: Uniform knot parameterization
+   * - 256: Custom knot parameterization
+   * - 512: Show control vertex frame
+   * - 1024: Defined by fit points
    */
   flag: number
   degree: number

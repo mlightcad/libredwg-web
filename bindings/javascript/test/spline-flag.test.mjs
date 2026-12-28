@@ -97,25 +97,93 @@ test('SPLINE flag keeps closed, periodic and rational bits from DXF', async () =
   )
 })
 
-/**
- * R2013+ keeps the closed state of a fit-point spline in bit 4 of
- * 'splineflags', and LibreDWG does not copy it to 'flag'. No test drawing has
- * such a spline, so the field is changed after reading.
- */
-test('SPLINE flag has the closed bit of splineflags', async () => {
+test('SPLINE flag of R2000 DWG reflects weights, geometry and closure', async () => {
   const libredwg = await LibreDwg.create(wasmDir)
-  const read = libredwg.dwg_dynapi_entity_data
-  libredwg.dwg_dynapi_entity_data = function (entity, field) {
-    const value = read.call(this, entity, field)
-    return field === 'splineflags' ? value | 4 : value
-  }
   const splines = convertSplines(
     libredwg,
-    readFileSync(join(testData, 'example_2018.dwg')),
+    readFileSync(
+      join(packageRoot, 'test', 'fixtures', 'spline-flags-r2000.dwg')
+    ),
     Dwg_File_Type.DWG
   )
   assert.deepEqual(
-    [...splines.values()].map(({ flag }) => flag),
-    [1065, 1065]
+    Object.fromEntries(
+      [...splines].map(([handle, spline]) => [handle, spline.flag])
+    ),
+    {
+      100: 12, // rational, planar
+      101: 0, // nonplanar
+      102: 24, // linear, planar
+      103: 1065, // closed fit points
+      104: 1067, // closed fit points with matching end tangents
+      105: 9, // closed control points
+      106: 11 // closed, periodic control points
+    }
   )
+  assert.deepEqual(splines.get('100').weights, [1, 2, 1, 1])
+  assert.equal(splines.get('102').weights, undefined)
+})
+
+test('SPLINE flag of R2018 DWG reflects fit method, knots and CV frame', async () => {
+  const libredwg = await LibreDwg.create(wasmDir)
+  const splines = convertSplines(
+    libredwg,
+    readFileSync(
+      join(packageRoot, 'test', 'fixtures', 'spline-flags-r2018.dwg')
+    ),
+    Dwg_File_Type.DWG
+  )
+  assert.deepEqual(
+    Object.fromEntries(
+      [...splines].map(([handle, spline]) => [handle, spline.flag])
+    ),
+    {
+      100: 1096, // square root chord
+      101: 1160, // uniform
+      102: 1288, // fit method with custom knots
+      103: 520, // control points with visible CV frame
+      104: 1065, // closed fit spline
+      105: 1576, // fit points with visible CV frame
+      106: 1067 // periodic closed fit spline
+    }
+  )
+})
+
+test('SPLINE flag and weights from DXF preserve the original values', async () => {
+  const libredwg = await LibreDwg.create(wasmDir)
+  const points = [
+    [0, 0],
+    [4, 0],
+    [6, 3],
+    [1, 4]
+  ]
+  const spline = (handle, flag, weighted = false, fit = false) =>
+    `0\nSPLINE\n5\n${handle}\n100\nAcDbEntity\n8\n0\n100\nAcDbSpline\n` +
+    `70\n${flag}\n71\n3\n72\n8\n73\n4\n74\n${fit ? 4 : 0}\n` +
+    [0, 0, 0, 0, 1, 1, 1, 1].map(knot => `40\n${knot}\n`).join('') +
+    points
+      .map(
+        ([x, y], i) =>
+          `10\n${x}\n20\n${y}\n30\n0\n` + (weighted ? `41\n${i + 1}\n` : '')
+      )
+      .join('') +
+    (fit ? points.map(([x, y]) => `11\n${x}\n21\n${y}\n31\n0\n`).join('') : '')
+  const splines = convertSplines(
+    libredwg,
+    '0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1032\n0\nENDSEC\n' +
+      '0\nSECTION\n2\nENTITIES\n' +
+      spline('100', 8) +
+      spline('101', 24) +
+      spline('102', 12, true) +
+      spline('103', 1096, false, true) +
+      spline('104', 0) +
+      '0\nENDSEC\n0\nEOF\n',
+    Dwg_File_Type.DXF
+  )
+  assert.deepEqual(
+    [...splines.values()].map(({ flag }) => flag),
+    [8, 24, 12, 1096, 0]
+  )
+  assert.equal(splines.get('101').weights, undefined)
+  assert.deepEqual(splines.get('102').weights, [1, 2, 3, 4])
 })
