@@ -12,6 +12,84 @@ export const isPaperSpace = (name: string) => {
 }
 
 /**
+ * Picks new names for block records whose anonymous name (`*U12`, `*D`) is
+ * already taken by an earlier record. A DWG refers to blocks by handle, so two
+ * different blocks can share an anonymous name, but DwgDatabase refers to them
+ * by name.
+ *
+ * AutoCAD uses one numbering sequence for all anonymous block prefixes, so a
+ * repeat gets the number after the highest one used by any anonymous block.
+ * In pre-R13 DWG files, AutoCAD names an anonymous block after its index in
+ * the block table. All other names are left alone.
+ *
+ * @param blocks - Block names in file order, keyed by block record.
+ * @param legacyIndices - Block table indices of anonymous blocks in pre-R13 DWG.
+ * @returns New names, only for the records that need one.
+ */
+export function renameRepeatedAnonymousBlocks<T>(
+  blocks: Map<T, string>,
+  legacyIndices: Map<T, number> = new Map()
+): Map<T, string> {
+  // Consumers compare block names trimmed and case-insensitively.
+  const normalize = (name: string) => (name ?? '').trim().toUpperCase()
+  const effective = new Map(blocks)
+  const renamed = new Map<T, string>()
+  const pendingLegacy = new Map<T, string>()
+
+  if (legacyIndices.size > 0) {
+    const reserved = new Set<string>()
+    blocks.forEach((name, block) => {
+      if (!legacyIndices.has(block)) reserved.add(normalize(name))
+    })
+    legacyIndices.forEach((index, block) => {
+      const name = blocks.get(block)
+      const match = /^\*([A-Z])\d*$/.exec(normalize(name ?? ''))
+      if (!match) return
+      const candidate = `*${match[1]}${index}`
+      if (reserved.has(candidate)) {
+        pendingLegacy.set(block, match[1])
+      } else {
+        reserved.add(candidate)
+        effective.set(block, candidate)
+        if (candidate !== name) renamed.set(block, candidate)
+      }
+    })
+  }
+
+  const used = new Set<string>()
+  let highest = 0
+  const repeats: { block: T; letter: string }[] = []
+  effective.forEach((name, block) => {
+    const key = normalize(name)
+    const match = /^\*([A-Z])(\d*)$/.exec(key)
+    if (match) {
+      const letter = match[1]
+      const number = Number(match[2])
+      // Do not count on from absurd numbers, a double would lose precision.
+      if (number <= 0xffffffff) {
+        highest = Math.max(highest, number)
+      }
+      if (pendingLegacy.has(block)) {
+        repeats.push({ block, letter })
+        return
+      }
+      if (used.has(key)) repeats.push({ block, letter })
+    }
+    used.add(key)
+  })
+
+  repeats.forEach(({ block, letter }) => {
+    let number = highest + 1
+    while (used.has(`*${letter}${number}`)) number++
+    highest = number
+    const name = `*${letter}${number}`
+    used.add(name)
+    renamed.set(block, name)
+  })
+  return renamed
+}
+
+/**
  * Invent DXF group 69 (`viewportId`) per owning layout / paper-space block.
  *
  * R13+ DWG does not store 68/69. Mirror LibreDWG DXF export (GH #1406): restart

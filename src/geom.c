@@ -1007,6 +1007,210 @@ spline_from_fit_points (const Dwg_Entity_SPLINE *spline,
   return ok;
 }
 
+// Direction vectors of a SPLINE: offsets of its points from the first point,
+// followed by the end tangents of a fit-point spline.
+static void
+spline_flag_vector (const Dwg_Entity_SPLINE *s, const BITCODE_BL n,
+                    const BITCODE_BL i, const double scale, double *v)
+{
+  double x, y, z, x0, y0, z0;
+  if (i >= n)
+    {
+      const BITCODE_3DPOINT *t = i == n ? &s->beg_tan_vec : &s->end_tan_vec;
+      double len = sqrt (t->x * t->x + t->y * t->y + t->z * t->z);
+      if (len > 0.0 && isfinite (len))
+        {
+          double k = (scale > 0.0 ? scale : 1.0) / len;
+          v[0] = t->x * k;
+          v[1] = t->y * k;
+          v[2] = t->z * k;
+        }
+      else
+        v[0] = v[1] = v[2] = 0.0;
+      return;
+    }
+  if (s->scenario & 1)
+    {
+      x = s->ctrl_pts[i].x;
+      y = s->ctrl_pts[i].y;
+      z = s->ctrl_pts[i].z;
+      x0 = s->ctrl_pts[0].x;
+      y0 = s->ctrl_pts[0].y;
+      z0 = s->ctrl_pts[0].z;
+    }
+  else
+    {
+      x = s->fit_pts[i].x;
+      y = s->fit_pts[i].y;
+      z = s->fit_pts[i].z;
+      x0 = s->fit_pts[0].x;
+      y0 = s->fit_pts[0].y;
+      z0 = s->fit_pts[0].z;
+    }
+  v[0] = x - x0;
+  v[1] = y - y0;
+  v[2] = z - z0;
+}
+
+static double
+spline_flag_length (const double *v)
+{
+  return sqrt (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+}
+
+static void
+spline_flag_cross (double *out, const double *a, const double *b)
+{
+  out[0] = a[1] * b[2] - a[2] * b[1];
+  out[1] = a[2] * b[0] - a[0] * b[2];
+  out[2] = a[0] * b[1] - a[1] * b[0];
+}
+
+/* DXF group 70 of a SPLINE read from DWG, as AutoCAD writes it. */
+BITCODE_RS
+spline_dxf_flag (const Dwg_Entity_SPLINE *s)
+{
+  BITCODE_RS flag = 0;
+  BITCODE_BL n = 0, total, i;
+  int fit = !(s->scenario & 1);
+  int planar = 1, linear = 1;
+  double u[3] = { 0, 0, 0 }, normal[3] = { 0, 0, 0 };
+  double v[3], c[3];
+  double scale = 0.0, max_cross = 0.0, len, tol;
+
+  if (fit)
+    {
+      if (s->fit_pts)
+        n = s->num_fit_pts;
+      if (s->closed_b || (s->splineflags & SPLINE_SPLINEFLAGS_CLOSED))
+        flag |= 1;
+      if (s->periodic)
+        flag |= 2;
+      // AutoCAD stores a closed fit spline by repeating its first fit point.
+      if (n >= 3)
+        {
+          const BITCODE_3DPOINT *a = &s->fit_pts[0];
+          const BITCODE_3DPOINT *b = &s->fit_pts[n - 1];
+          if (a->x == b->x && a->y == b->y && a->z == b->z)
+            flag |= 1;
+        }
+      if (flag & 1)
+        {
+          const BITCODE_3DPOINT *a = &s->beg_tan_vec;
+          const BITCODE_3DPOINT *b = &s->end_tan_vec;
+          if ((a->x != 0.0 || a->y != 0.0 || a->z != 0.0) && a->x == b->x
+              && a->y == b->y && a->z == b->z)
+            flag |= 2;
+        }
+    }
+  else
+    {
+      if (s->ctrl_pts)
+        n = s->num_ctrl_pts;
+      if (s->closed_b || (s->splineflags & SPLINE_SPLINEFLAGS_CLOSED))
+        flag |= 1;
+      if (s->periodic)
+        flag |= 2;
+      if (s->rational)
+        flag |= 4;
+    }
+
+  total = n + (fit && n ? 2 : 0);
+  for (i = 0; i < n; i++)
+    {
+      spline_flag_vector (s, n, i, 0.0, v);
+      len = spline_flag_length (v);
+      if (!isfinite (len))
+        planar = linear = 0;
+      else if (len > scale)
+        {
+          scale = len;
+          memcpy (u, v, sizeof (u));
+        }
+    }
+  if (scale > 0.0)
+    {
+      u[0] /= scale;
+      u[1] /= scale;
+      u[2] /= scale;
+    }
+  else if (fit && n)
+    {
+      // Coincident fit points: the tangents still define the directions.
+      for (i = n; i < total; i++)
+        {
+          spline_flag_vector (s, n, i, 1.0, v);
+          if (spline_flag_length (v) > 0.0)
+            {
+              memcpy (u, v, sizeof (u));
+              break;
+            }
+        }
+    }
+  tol = scale > 0.0 ? scale * 1e-9 : 1e-9;
+
+  for (i = 0; i < total; i++)
+    {
+      spline_flag_vector (s, n, i, scale, v);
+      spline_flag_cross (c, u, v);
+      len = spline_flag_length (c);
+      if (len > max_cross)
+        {
+          max_cross = len;
+          memcpy (normal, c, sizeof (normal));
+        }
+    }
+  if (max_cross > tol)
+    {
+      linear = 0;
+      normal[0] /= max_cross;
+      normal[1] /= max_cross;
+      normal[2] /= max_cross;
+      for (i = 0; i < total; i++)
+        {
+          spline_flag_vector (s, n, i, scale, v);
+          len = fabs (normal[0] * v[0] + normal[1] * v[1]
+                      + normal[2] * v[2]);
+          if (!isfinite (len) || len > tol)
+            {
+              planar = 0;
+              break;
+            }
+        }
+    }
+  if (n == 0)
+    linear = 0;
+  if (planar)
+    flag |= 8;
+  if (linear && planar)
+    flag |= 16;
+
+  if (fit || (s->splineflags & SPLINE_SPLINEFLAGS_METHOD_FIT_POINTS))
+    {
+      flag |= 1024;
+      switch (s->knotparam)
+        {
+        case SPLINE_KNOTPARAM_CHORD:
+          flag |= 32;
+          break;
+        case SPLINE_KNOTPARAM_SQUARE_ROOT:
+          flag |= 64;
+          break;
+        case SPLINE_KNOTPARAM_UNIFORM:
+          flag |= 128;
+          break;
+        case SPLINE_KNOTPARAM_CUSTOM:
+          flag |= 256;
+          break;
+        default:
+          break;
+        }
+    }
+  if (s->splineflags & SPLINE_SPLINEFLAGS_CV_FRAME_SHOW)
+    flag |= 512;
+  return flag;
+}
+
 // A growing array of points.  ok is 0 after a failed allocation.
 typedef struct _point_list
 {
