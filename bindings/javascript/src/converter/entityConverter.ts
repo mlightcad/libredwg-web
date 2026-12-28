@@ -150,6 +150,8 @@ export class LibreEntityConverter {
   ltypes: Map<string, string> = new Map()
   /** New names of block records that repeat an anonymous name, by BLOCK_HEADER. */
   renamedBlocks: Map<Dwg_Object_Ptr, string> = new Map()
+  /** Pre-R13 block table, indexed by the references stored in the drawing. */
+  legacyBlocks: Dwg_Object_Ptr[] = []
   classes: DwgClassLookup[] = []
   unknownEntityCount: number
   invalidMeshCount: number
@@ -187,6 +189,7 @@ export class LibreEntityConverter {
     this.layers.clear()
     this.ltypes.clear()
     this.renamedBlocks.clear()
+    this.legacyBlocks = []
     this.classes = []
     this.unknownEntityCount = 0
     this.invalidMeshCount = 0
@@ -1253,6 +1256,23 @@ export class LibreEntityConverter {
     }
   }
 
+  private getLegacyBlock(ref: number): Dwg_Object_Ptr {
+    if (!ref || this.legacyBlocks.length === 0) return 0
+    const reference = this.libredwg.dwg_object_ref(ref)
+    // Only unresolved pre-R13 DWG references store a block table index.
+    if (
+      !reference ||
+      Number(reference.absolute_ref) !== 0 ||
+      reference.handleref.code !== 0
+    ) {
+      return 0
+    }
+    const index = reference.r11_idx
+    return index >= 0 && index < this.legacyBlocks.length
+      ? this.legacyBlocks[index]
+      : 0
+  }
+
   private convertInsert(
     entity: Dwg_Object_Entity_Ptr,
     commonAttrs: DwgCommonAttributes
@@ -1263,7 +1283,8 @@ export class LibreEntityConverter {
     let name = ''
     const block_header_ref = libredwg.dwg_dynapi_entity_data<number>(entity, 'block_header')
     if (block_header_ref) {
-      const block_header_obj = libredwg.dwg_ref_get_object(block_header_ref)
+      const resolved = libredwg.dwg_ref_get_object(block_header_ref)
+      const block_header_obj = resolved || this.getLegacyBlock(block_header_ref)
       if (block_header_obj) {
         const block_header_tio =
           libredwg.dwg_object_to_object_tio(block_header_obj)
@@ -1271,6 +1292,12 @@ export class LibreEntityConverter {
           name =
             this.renamedBlocks.get(block_header_obj) ??
             libredwg.dwg_entity_block_header_get_block(block_header_tio).name
+          if (!name && !resolved) {
+            name = libredwg.dwg_dynapi_entity_data<string>(
+              block_header_tio,
+              'name'
+            )
+          }
         }
       }
     }
@@ -3008,9 +3035,21 @@ export class LibreEntityConverter {
     const libredwg = this.libredwg
     const version = libredwg.dwg_dynapi_entity_data<number>(entity, 'class_version')
     const block_ref = libredwg.dwg_dynapi_entity_data<number>(entity, 'block')
-    const name =
-      this.renamedBlocks.get(libredwg.dwg_ref_get_object(block_ref)) ??
-      libredwg.dwg_entity_get_block_name(entity, 'block')
+    const block_obj = block_ref ? libredwg.dwg_ref_get_object(block_ref) : 0
+    const legacy_block =
+      !block_obj && block_ref ? this.getLegacyBlock(block_ref) : 0
+    let name: string
+    if (legacy_block) {
+      const legacy_tio = libredwg.dwg_object_to_object_tio(legacy_block)
+      name =
+        this.renamedBlocks.get(legacy_block) ??
+        (libredwg.dwg_entity_block_header_get_block(legacy_tio).name ||
+          libredwg.dwg_dynapi_entity_data<string>(legacy_tio, 'name'))
+    } else {
+      name =
+        this.renamedBlocks.get(block_obj) ??
+        libredwg.dwg_entity_get_block_name(entity, 'block')
+    }
     const definitionPoint = libredwg.dwg_dynapi_entity_data<DwgPoint3D>(entity, 'def_pt')
     const textPoint = libredwg.dwg_dynapi_entity_data<DwgPoint2D>(entity, 'text_midpt')
     const attachmentPoint = libredwg.dwg_dynapi_entity_data<number>(entity, 'attachmentPoint')

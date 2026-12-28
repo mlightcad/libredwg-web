@@ -185,6 +185,9 @@ export class LibreDwgConverter {
     this.entityConverter.setClasses(db.classes)
     const num_objects = libredwg.dwg_get_num_objects(data)
     const blockNames = new Map<Dwg_Object_Ptr, string>()
+    const version = libredwg.dwg_get_version_type(data)?.version ?? 0
+    // Pre-R13 DWG refers to blocks by their index in BLOCK_CONTROL.
+    const preR13 = version > 0 && version < 0x11
 
     for (let i = 0; i < num_objects; i++) {
       const obj = libredwg.dwg_get_object(data, i)
@@ -195,6 +198,31 @@ export class LibreDwgConverter {
           switch (fixedtype) {
             case Dwg_Object_Type.DWG_TYPE_BLOCK_HEADER:
               blockNames.set(obj, this.getBlockName(tio))
+              break
+            case Dwg_Object_Type.DWG_TYPE_BLOCK_CONTROL:
+              if (preR13 && this.entityConverter.legacyBlocks.length === 0) {
+                const count = libredwg.dwg_dynapi_entity_data<number>(
+                  tio,
+                  'num_entries'
+                )
+                const entries = libredwg.dwg_dynapi_entity_data<number>(
+                  tio,
+                  'entries'
+                )
+                if (count > 0 && entries) {
+                  this.entityConverter.legacyBlocks = Array.from(
+                    libredwg.dwg_ptr_to_object_ref_ptr_array(entries, count),
+                    ref => {
+                      const block = ref ? libredwg.dwg_ref_get_object(ref) : 0
+                      return block &&
+                        libredwg.dwg_object_get_fixedtype(block) ===
+                          Dwg_Object_Type.DWG_TYPE_BLOCK_HEADER
+                        ? block
+                        : 0
+                    }
+                  )
+                }
+              }
               break
             case Dwg_Object_Type.DWG_TYPE_LAYER:
               {
@@ -217,7 +245,25 @@ export class LibreDwgConverter {
       }
     }
     // Entities refer to blocks by name, so settle the names before converting them.
-    this.entityConverter.renamedBlocks = renameRepeatedAnonymousBlocks(blockNames)
+    const legacyIndices = new Map<Dwg_Object_Ptr, number>()
+    this.entityConverter.legacyBlocks.forEach((obj, index) => {
+      if (!obj || !blockNames.has(obj)) return
+      const name = (blockNames.get(obj) ?? '').trim().toUpperCase()
+      if (!/^\*[A-Z]\d*$/.test(name)) return
+      const tio = libredwg.dwg_object_to_object_tio(obj)
+      // Legacy DXF stores the names used by its references; only DWG uses indices.
+      if (
+        tio &&
+        libredwg.dwg_dynapi_entity_data<number>(tio, 'block_offset_r11') &&
+        libredwg.dwg_dynapi_entity_data<number>(tio, 'anonymous')
+      ) {
+        legacyIndices.set(obj, index)
+      }
+    })
+    this.entityConverter.renamedBlocks = renameRepeatedAnonymousBlocks(
+      blockNames,
+      legacyIndices
+    )
 
     for (let i = 0; i < num_objects; i++) {
       const obj = libredwg.dwg_get_object(data, i)
@@ -794,9 +840,13 @@ export class LibreDwgConverter {
     // Returns '' for a null handle, which means the default arrow or ByBlock.
     const refName = (field: string): string => {
       const ref = libredwg.dwg_dynapi_entity_data<number>(item, field)
-      return libredwg.dwg_ref_get_absref(ref) == null
-        ? ''
-        : (libredwg.dwg_ref_get_object_name(ref) ?? '')
+      if (libredwg.dwg_ref_get_absref(ref) == null) return ''
+      const renamed = this.entityConverter.renamedBlocks
+      if (renamed.size > 0) {
+        const name = renamed.get(libredwg.dwg_ref_get_object(ref))
+        if (name !== undefined) return name
+      }
+      return libredwg.dwg_ref_get_object_name(ref) ?? ''
     }
 
     return {

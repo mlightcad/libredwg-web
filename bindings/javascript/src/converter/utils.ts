@@ -17,40 +17,74 @@ export const isPaperSpace = (name: string) => {
  * different blocks can share an anonymous name, but DwgDatabase refers to them
  * by name.
  *
- * As LibreDWG does for pre-R13 files, a repeat gets the number after the
- * highest one used with the same letter. All other names are left alone.
+ * AutoCAD uses one numbering sequence for all anonymous block prefixes, so a
+ * repeat gets the number after the highest one used by any anonymous block.
+ * In pre-R13 DWG files, AutoCAD names an anonymous block after its index in
+ * the block table. All other names are left alone.
  *
  * @param blocks - Block names in file order, keyed by block record.
+ * @param legacyIndices - Block table indices of anonymous blocks in pre-R13 DWG.
  * @returns New names, only for the records that need one.
  */
 export function renameRepeatedAnonymousBlocks<T>(
-  blocks: Map<T, string>
+  blocks: Map<T, string>,
+  legacyIndices: Map<T, number> = new Map()
 ): Map<T, string> {
+  // Consumers compare block names trimmed and case-insensitively.
+  const normalize = (name: string) => (name ?? '').trim().toUpperCase()
+  const effective = new Map(blocks)
+  const renamed = new Map<T, string>()
+  const pendingLegacy = new Map<T, string>()
+
+  if (legacyIndices.size > 0) {
+    const reserved = new Set<string>()
+    blocks.forEach((name, block) => {
+      if (!legacyIndices.has(block)) reserved.add(normalize(name))
+    })
+    legacyIndices.forEach((index, block) => {
+      const name = blocks.get(block)
+      const match = /^\*([A-Z])\d*$/.exec(normalize(name ?? ''))
+      if (!match) return
+      const candidate = `*${match[1]}${index}`
+      if (reserved.has(candidate)) {
+        pendingLegacy.set(block, match[1])
+      } else {
+        reserved.add(candidate)
+        effective.set(block, candidate)
+        if (candidate !== name) renamed.set(block, candidate)
+      }
+    })
+  }
+
   const used = new Set<string>()
-  const highest = new Map<string, number>()
+  let highest = 0
   const repeats: { block: T; letter: string }[] = []
-  blocks.forEach((name, block) => {
-    // Consumers compare block names trimmed and case-insensitively.
-    const key = (name ?? '').trim().toUpperCase()
+  effective.forEach((name, block) => {
+    const key = normalize(name)
     const match = /^\*([A-Z])(\d*)$/.exec(key)
     if (match) {
       const letter = match[1]
       const number = Number(match[2])
       // Do not count on from absurd numbers, a double would lose precision.
       if (number <= 0xffffffff) {
-        highest.set(letter, Math.max(highest.get(letter) ?? 0, number))
+        highest = Math.max(highest, number)
+      }
+      if (pendingLegacy.has(block)) {
+        repeats.push({ block, letter })
+        return
       }
       if (used.has(key)) repeats.push({ block, letter })
     }
     used.add(key)
   })
 
-  const renamed = new Map<T, string>()
   repeats.forEach(({ block, letter }) => {
-    let number = (highest.get(letter) ?? 0) + 1
+    let number = highest + 1
     while (used.has(`*${letter}${number}`)) number++
-    highest.set(letter, number)
-    renamed.set(block, `*${letter}${number}`)
+    highest = number
+    const name = `*${letter}${number}`
+    used.add(name)
+    renamed.set(block, name)
   })
   return renamed
 }

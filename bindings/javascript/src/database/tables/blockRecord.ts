@@ -6,6 +6,7 @@ export interface DwgBlockRecordTableEntry extends DwgCommonTableEntry {
   /**
    * Block name. If an anonymous name (`*U12`) repeats in the file, later records get a new
    * number, and so do the INSERT and DIMENSION entities that refer to them.
+   * Anonymous blocks in pre-R13 DWG files are named after their block table index.
    */
   name: string
   /**
