@@ -15,7 +15,7 @@ const convert = async file => {
   const libredwg = await LibreDwg.create(wasmDir)
   const ptr = libredwg.dwg_read_data(
     readFileSync(join(testData, file)),
-    Dwg_File_Type.DWG
+    file.endsWith('.dxf') ? Dwg_File_Type.DXF : Dwg_File_Type.DWG
   )
   assert.ok(ptr)
   try {
@@ -82,4 +82,56 @@ test('exports the original blocks from an R2013 drawing', async () => {
 test('exports an empty list without changed dynamic blocks', async () => {
   const database = await convert('example_2018.dwg')
   assert.deepEqual(database.objects.BLOCKREPRESENTATION, [])
+})
+
+/** Read ACDB_BLOCKREPRESENTATION_DATA directly from an ASCII DXF file. */
+const dxfRepresentations = content => {
+  const lines = Buffer.from(content).toString('latin1').split(/\r?\n/)
+  const objects = []
+  let current = null
+  for (let i = 0; i + 1 < lines.length; i += 2) {
+    const code = Number(lines[i].trim())
+    const value = lines[i + 1].trim()
+    if (code === 0) {
+      if (current) objects.push(current)
+      current =
+        value === 'ACDB_BLOCKREPRESENTATION_DATA'
+          ? { handle: '', ownerHandle: '', flag: 0, blockHandle: '' }
+          : null
+      continue
+    }
+    if (!current) continue
+    if (code === 5) current.handle = value
+    else if (code === 330) current.ownerHandle = value
+    else if (code === 70) current.flag = Number(value)
+    else if (code === 340) current.blockHandle = value
+  }
+  if (current) objects.push(current)
+  return objects
+}
+
+test('exports the same dynamic block links from AutoCAD DWG and DXF', async () => {
+  const source = readFileSync(join(testData, '2018/Dynblocks.dxf'))
+  const expected = dxfRepresentations(source)
+  assert.equal(expected.length, 7)
+  const dwg = await convert('2018/Dynblocks.dwg')
+  const dxf = await convert('2018/Dynblocks.dxf')
+  assert.deepEqual(dwg.objects.BLOCKREPRESENTATION, expected)
+  assert.deepEqual(dxf.objects.BLOCKREPRESENTATION, expected)
+  assert.deepEqual(
+    blockPairs(dxf).map(pair => [pair.drawn?.handle, pair.original?.handle]),
+    blockPairs(dwg).map(pair => [pair.drawn?.handle, pair.original?.handle])
+  )
+})
+
+test('writes dynamic block links to DXF as AutoCAD does', async () => {
+  const libredwg = await LibreDwg.create(wasmDir)
+  const output = libredwg.dwg_write_dxf(
+    readFileSync(join(testData, '2018/Dynblocks.dwg'))
+  )
+  assert.ok(output)
+  assert.deepEqual(
+    dxfRepresentations(output),
+    dxfRepresentations(readFileSync(join(testData, '2018/Dynblocks.dxf')))
+  )
 })
