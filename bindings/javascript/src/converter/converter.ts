@@ -105,6 +105,7 @@ export class LibreDwgConverter {
    * at 0 for older files, which would read as a 0.00 mm lineweight.
    */
   private lineweightSupported = true
+  private drawingVersion = 0
 
   convert(data: Dwg_Data_Ptr) {
     this.entityConverter.clear()
@@ -175,6 +176,7 @@ export class LibreDwgConverter {
     const libredwg = this.libredwg
     this.lineweightSupported =
       libredwg.dwg_get_version_type(data).version >= 0x16
+    this.drawingVersion = libredwg.dwg_get_version_type(data).version
     this.convertHeader(data, db.header)
     // Prefer the binary DWG version over ACADVER string compares (MC0.0 etc.).
     // Unknown/invalid (version 0) also defaults plotFlag to 1 below.
@@ -468,11 +470,97 @@ export class LibreDwgConverter {
     if (flags & (4 | 8)) {
       xrefPath =
         libredwg.dwg_dynapi_entity_data<string>(item, 'xref_pname') || undefined
-      // Despite its name, xref_loaded is 0 for a loaded xref. It is also 0 if
-      // LibreDWG doesn't read it (DWG before R2000, DXF), so 0 is not reported.
-      isUnloaded =
-        libredwg.dwg_dynapi_entity_data<number>(item, 'xref_loaded') === 1 ||
-        undefined
+      const blockRef = libredwg.dwg_dynapi_entity_data<number>(
+        item,
+        'block_entity'
+      )
+      const blockObj = blockRef ? libredwg.dwg_ref_get_object(blockRef) : 0
+      const blockEntity =
+        blockObj &&
+        libredwg.dwg_object_get_fixedtype(blockObj) ===
+          Dwg_Object_Type.DWG_TYPE_BLOCK
+          ? blockObj
+          : 0
+      // Before R13 the xref path is stored in the BLOCK entity.
+      if (!xrefPath && this.drawingVersion > 0 && this.drawingVersion < 0x11) {
+        let legacyBlock = blockEntity
+          ? libredwg.dwg_object_to_entity_tio(blockEntity)
+          : 0
+        if (!legacyBlock && this.orphanIndexDataPtr != null) {
+          const name =
+            libredwg.dwg_dynapi_entity_data<string>(item, 'name') || ''
+          if (name) {
+            for (const candidate of libredwg.dwg_getall_entity_by_type(
+              this.orphanIndexDataPtr,
+              Dwg_Object_Type.DWG_TYPE_BLOCK
+            )) {
+              const candidateName = libredwg.dwg_dynapi_entity_data<string>(
+                candidate,
+                'name'
+              )
+              if (
+                candidateName &&
+                candidateName.toUpperCase() === name.toUpperCase()
+              ) {
+                legacyBlock = candidate
+                break
+              }
+            }
+          }
+        }
+        if (legacyBlock)
+          xrefPath =
+            libredwg.dwg_dynapi_entity_data<string>(
+              legacyBlock,
+              'xref_pname'
+            ) || undefined
+      }
+      // Despite its name, xref_loaded is 0 for a loaded xref.
+      let unloaded =
+        libredwg.dwg_dynapi_entity_data<number>(item, 'xref_loaded') === 1
+      // R13 and R14 mark an unloaded xref with ACAD_UNLOAD in an extension
+      // dictionary.
+      if (
+        !unloaded &&
+        this.drawingVersion >= 0x11 &&
+        this.drawingVersion < 0x16
+      ) {
+        const objectTio = libredwg.dwg_object_get_tio(obj)
+        const headerDict = objectTio
+          ? libredwg.dwg_object_object_get_xdicobjhandle_object(objectTio)
+          : null
+        const entity = blockEntity
+          ? libredwg.dwg_object_to_entity(blockEntity)
+          : 0
+        const blockDict = entity
+          ? libredwg.dwg_object_entity_get_xdicobjhandle_object(entity)
+          : null
+        for (const dict of [headerDict, blockDict]) {
+          if (!dict || !dict.absolute_ref) continue
+          const dictObj =
+            dict.obj ||
+            (this.orphanIndexDataPtr != null
+              ? libredwg.dwg_resolve_handle_silent(
+                  this.orphanIndexDataPtr,
+                  BigInt(dict.absolute_ref)
+                )
+              : 0)
+          if (!dictObj) continue
+          const type = libredwg.dwg_object_get_fixedtype(dictObj)
+          if (
+            type === Dwg_Object_Type.DWG_TYPE_DICTIONARY ||
+            type === Dwg_Object_Type.DWG_TYPE_DICTIONARYWDFLT
+          ) {
+            const texts = libredwg.dwg_object_dictionary_get_texts(dictObj)
+            if (
+              texts &&
+              texts.some(text => text && text.toUpperCase() === 'ACAD_UNLOAD')
+            )
+              unloaded = true
+          }
+        }
+      }
+      isUnloaded = unloaded || undefined
     }
 
     let bmpPreview: string | undefined

@@ -11209,6 +11209,99 @@ dxf_set_leader_context (Dwg_Object *restrict obj, Dxf_Pair *restrict pair,
   return 0;
 }
 
+// Pre-R13 DXF creates the BLOCK_HEADER only after the BLOCK entity is read.
+static int dxf_block_flags = -1;
+
+static void
+dxf_apply_block_xref (Dwg_Object_BLOCK_HEADER *hdr, Dwg_Entity_BLOCK *blk,
+                      int flags, int unloaded, int copy_path)
+{
+  hdr->blkisxref = (flags & 4) != 0;
+  hdr->xrefoverlaid = (flags & 8) != 0;
+  hdr->flag = (BITCODE_RC)((hdr->flag & ~(4 | 8)) | (flags & (4 | 8)));
+  if (hdr->blkisxref || hdr->xrefoverlaid)
+    {
+      if (unloaded >= 0)
+        hdr->xref_loaded = (unloaded & 1) != 0;
+      if (blk->xref_pname && *blk->xref_pname)
+        {
+          if (copy_path)
+            {
+              char *copy = strdup (blk->xref_pname);
+              if (copy)
+                {
+                  free (hdr->xref_pname);
+                  hdr->xref_pname = copy;
+                }
+            }
+          else
+            {
+              if (hdr->xref_pname != blk->xref_pname)
+                free (hdr->xref_pname);
+              hdr->xref_pname = blk->xref_pname;
+              blk->xref_pname = NULL;
+            }
+        }
+    }
+  else
+    hdr->xref_loaded = 0;
+  LOG_TRACE ("BLOCK_HEADER(%s) xref flags from BLOCK 70 = %d\n", hdr->name,
+             flags);
+}
+
+// AutoCAD associates a BLOCK entity with the BLOCK_RECORD of the same name.
+// Prefer the owner when it agrees; otherwise find the record by name.
+static Dwg_Object *
+dxf_find_block_header (Dwg_Data *restrict dwg, Dwg_Object *restrict obj,
+                       int is_xref)
+{
+  Dwg_Object_Entity *ent = obj->tio.entity;
+  Dwg_Entity_BLOCK *blk = ent->tio.BLOCK;
+  Dwg_Object *owner = ent->ownerhandle ? dwg_ref_object (dwg, ent->ownerhandle)
+                                       : NULL;
+  Dwg_Object *match = NULL;
+  int valid_owner = 0;
+
+  if (owner && owner->fixedtype == DWG_TYPE_BLOCK_HEADER && owner->tio.object
+      && owner->tio.object->tio.BLOCK_HEADER)
+    {
+      const char *hname = owner->tio.object->tio.BLOCK_HEADER->name;
+      valid_owner = 1;
+      if (!is_xref || !blk->name || !*blk->name
+          || (hname && !strcasecmp (hname, blk->name)))
+        return owner;
+    }
+  if (!blk->name || !*blk->name)
+    return valid_owner ? owner : NULL;
+  if (!valid_owner && !is_xref)
+    return NULL;
+
+  for (BITCODE_BL i = 0; i < dwg->num_objects; i++)
+    {
+      Dwg_Object *o = &dwg->object[i];
+      if (o->fixedtype == DWG_TYPE_BLOCK_HEADER && o->tio.object
+          && o->tio.object->tio.BLOCK_HEADER)
+        {
+          const char *hname = o->tio.object->tio.BLOCK_HEADER->name;
+          if (hname && !strcasecmp (hname, blk->name))
+            {
+              match = o;
+              if (!strcmp (hname, blk->name))
+                break;
+            }
+        }
+    }
+  if (match)
+    {
+      if (match != owner)
+        ent->ownerhandle
+            = dwg_add_handleref (dwg, 4, match->handle.value, NULL);
+      return match;
+    }
+  // No record has this name: don't attach the xref to a different block.
+  return NULL;
+}
+
 /* For tables, entities and objects.
  */
 static __nonnull ((1, 3, 4)) Dxf_Pair *new_object (
@@ -11228,6 +11321,8 @@ static __nonnull ((1, 3, 4)) Dxf_Pair *new_object (
   int in_blkrefs = 0;
   int in_embedobj = 0;
   int reused = 0;
+  int block_flags = -1;
+  int block_unloaded = -1;
   int is_entity = is_dwg_entity (name) || strEQc (name, "DIMENSION");
   // BITCODE_BL rcount1, rcount2, rcount3, vcount;
   // Bit_Chain *hdl_dat, *str_dat;
@@ -11554,6 +11649,18 @@ static __nonnull ((1, 3, 4)) Dxf_Pair *new_object (
                pair->value.l == 0L)
         goto next_pair;
 #  endif
+      // BLOCK group 70 holds the block-type flags; group 71 bit 0 marks an
+      // unloaded xref. Apply them once the whole BLOCK has been read, so the
+      // owner and name are known regardless of the order of the groups.
+      if (obj->fixedtype == DWG_TYPE_BLOCK
+          && (pair->code == 70 || pair->code == 71))
+        {
+          if (pair->code == 70)
+            block_flags = pair->value.i;
+          else
+            block_unloaded = pair->value.i;
+          goto next_pair;
+        }
       // The ATTRIB attribute type (1 single, 2 multi-line, 4 constant) is 71
       // in the AcDbXrecord subclass, not the text generation.
       if (pair->code == 71 && obj->fixedtype == DWG_TYPE_ATTRIB && !in_embedobj
@@ -12536,6 +12643,18 @@ static __nonnull ((1, 3, 4)) Dxf_Pair *new_object (
             }
           // fall through
         case 70:
+          if (ctrl_id && pair->code == 70
+              && obj->fixedtype == DWG_TYPE_BLOCK_HEADER
+              && dat->from_version >= R_2007a)
+            {
+              // Since R2007, BLOCK_RECORD group 70 is the insertion units.
+              // The block-type flags are stored in the BLOCK entity.
+              obj->tio.object->tio.BLOCK_HEADER->insert_units
+                  = (BITCODE_BS)pair->value.i;
+              LOG_TRACE ("BLOCK_HEADER.insert_units = %d [BS 70]\n",
+                         pair->value.i);
+              break;
+            }
           if (ctrl_id && pair->code == 70)
             {
               BITCODE_B bit;
@@ -15021,32 +15140,6 @@ static __nonnull ((1, 3, 4)) Dxf_Pair *new_object (
                   if (pair && pair->code == 0)
                     goto start_loop;
                 }
-              else if (strEQc (name, "BLOCK") && pair->code == 70
-                       && dat->from_version >= R_13b1)
-                {
-                  // r13+ BLOCK_RECORD has no 70: the xref/overlay/resolved
-                  // bits only exist in the BLOCK entity's 70. Propagate
-                  // them to the owning BLOCK_HEADER (bits 4, 8, 32).
-                  Dwg_Object_Entity *ent = obj->tio.entity;
-                  if (ent && ent->ownerhandle)
-                    {
-                      Dwg_Object *_hdr
-                          = dwg_ref_object (dwg, ent->ownerhandle);
-                      if (_hdr && _hdr->fixedtype == DWG_TYPE_BLOCK_HEADER)
-                        {
-                          Dwg_Object_BLOCK_HEADER *_h
-                              = _hdr->tio.object->tio.BLOCK_HEADER;
-                          _h->blkisxref = (pair->value.l & 4) != 0;
-                          _h->xrefoverlaid = (pair->value.l & 8) != 0;
-                          _h->xref_loaded = (pair->value.l & 0x80000000) != 0;
-                          _h->flag
-                              |= _h->blkisxref << 2 | _h->xrefoverlaid << 3;
-                          LOG_TRACE ("BLOCK_HEADER(%s) xref flags "
-                                     "from BLOCK 70 = %ld\n",
-                                     _h->name, pair->value.l);
-                        }
-                    }
-                }
               else if (strEQc (name, "BLOCK")
                        && (pair->code == 70 || pair->code == 10
                            || pair->code == 20 || pair->code == 30
@@ -15341,6 +15434,25 @@ static __nonnull ((1, 3, 4)) Dxf_Pair *new_object (
       dxf_free_pair (pair);
       pair = dxf_read_pair (dat);
       DXF_RETURN_EOF (pair);
+    }
+
+  if (obj->fixedtype == DWG_TYPE_BLOCK && obj->tio.entity
+      && obj->tio.entity->tio.BLOCK)
+    {
+      dxf_block_flags = -1;
+      if (dat->from_version < R_13b1)
+        {
+          dxf_block_flags = block_flags;
+        }
+      else if (block_flags >= 0)
+        {
+          Dwg_Object *hdr_obj
+              = dxf_find_block_header (dwg, obj, (block_flags & (4 | 8)) != 0);
+          if (hdr_obj)
+            dxf_apply_block_xref (hdr_obj->tio.object->tio.BLOCK_HEADER,
+                                  obj->tio.entity->tio.BLOCK, block_flags,
+                                  block_unloaded, 0);
+        }
     }
 
   if (obj->fixedtype == DWG_TYPE_SEQEND)
@@ -16084,6 +16196,14 @@ dxf_blocks_read (Bit_Chain *restrict dat, Dwg_Data *restrict dwg)
                     }
                   else
                     blkhdr = NULL;
+                  if (dat->from_version < R_13b1 && dxf_block_flags >= 0
+                      && blkhdr && blkhdr->fixedtype == DWG_TYPE_BLOCK_HEADER)
+                    {
+                      dxf_apply_block_xref (
+                          blkhdr->tio.object->tio.BLOCK_HEADER, _obj,
+                          dxf_block_flags, -1, 1);
+                      dxf_block_flags = -1;
+                    }
                   if (!_obj || !_obj->name)
                     ;
                   else if (bit_eq_T (dat, _obj->name, "*Model_Space")
