@@ -722,6 +722,10 @@ DWG_ENTITY (BLOCK)
     else
       {
         VALUE_BL (_hdr->flag & 0x3f, 70);
+        if ((_hdr->blkisxref || _hdr->xrefoverlaid) && _hdr->xref_loaded)
+          {
+            VALUE_BL (1, 71); // unloaded xref
+          }
         VALUE_3BD (_hdr->base_pt, 10);
       }
     SINCE (R_13) {
