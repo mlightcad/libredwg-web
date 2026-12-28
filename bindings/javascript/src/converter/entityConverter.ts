@@ -2582,7 +2582,9 @@ export class LibreEntityConverter {
     commonAttrs: DwgCommonAttributes
   ): DwgSplineEntity {
     const libredwg = this.libredwg
-    const flag = libredwg.dwg_dynapi_entity_data<number>(entity, 'splineflags')
+    // LibreDWG computes DXF group 70 in 'flag'. 'splineflags' is a different
+    // field: its bit 1 means "created from fit points", not "closed".
+    const flag = libredwg.dwg_dynapi_entity_data<number>(entity, 'flag')
     const degree = libredwg.dwg_dynapi_entity_data<number>(entity, 'degree')
 
     // Convert knots
