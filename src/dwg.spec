@@ -2673,7 +2673,7 @@ DWG_ENTITY (SPLINE)
 
   // extrusion on planar
   DXF { VALUE_RD (0.0, 210); VALUE_RD (0.0, 220); VALUE_RD (1.0, 230);
-        VALUE_BL (_obj->flag & ~0x420, 70);
+        VALUE_BL (_obj->flag, 70);
       }
   FIELD_BL (degree, 71);
 
@@ -2693,16 +2693,6 @@ DWG_ENTITY (SPLINE)
       FIELD_BD (ctrl_tol, 43);
     }
 
-    DECODER {
-      // not 32
-      FIELD_VALUE (flag) = 8 +          /* planar */
-        FIELD_VALUE (closed_b) +        /* 1 */
-        (FIELD_VALUE (periodic) << 1) + /* 2 */
-        (FIELD_VALUE (rational) << 2);  /* 4 */
-        // ignore method fit points and closed bits
-        /*((FIELD_VALUE (splineflags) & ~5) << 7)*/
-      LOG_TRACE ("=> flag: %d [70]\n", FIELD_VALUE (flag));
-    }
     FIELD_VECTOR (knots, BD, num_knots, 40);
     REPEAT (num_ctrl_pts, ctrl_pts, Dwg_SPLINE_control_point)
     REPEAT_BLOCK
@@ -2720,11 +2710,6 @@ DWG_ENTITY (SPLINE)
   }
   else { // bezier spline, scenario 2
     DECODER {
-      // flag 32 in DXF
-      FIELD_VALUE (flag) = 8 + 32 + // planar, not rational
-        // ignore method fit points and closed bits
-        ((FIELD_VALUE (splineflags) & ~5) << 7);
-      LOG_TRACE ("=> flag: %d [70]\n", FIELD_VALUE (flag));
       FIELD_VALUE (knot_tol) = 0.0000001;
       FIELD_VALUE (ctrl_tol) = 0.0000001;
     }
@@ -2769,6 +2754,14 @@ DWG_ENTITY (SPLINE)
     FIELD_BL (num_fit_pts, 0);
     FIELD_3DPOINT_VECTOR (fit_pts, num_fit_pts, 11);
   }
+
+#ifdef IS_DECODER
+  DECODER {
+    // DWG does not store DXF group 70; derive it after reading the points.
+    FIELD_VALUE (flag) = spline_dxf_flag (_obj);
+    LOG_TRACE ("=> flag: %d [70]\n", FIELD_VALUE (flag));
+  }
+#endif
 
   // DXF and JSON imports may have all the arrays, with any scenario
 #ifdef IS_FREE

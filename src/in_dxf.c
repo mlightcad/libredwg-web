@@ -14474,7 +14474,6 @@ add_SPLINE (Dwg_Entity_SPLINE *restrict o, Bit_Chain *restrict dat,
           o->scenario = 2;
           LOG_TRACE ("=> SPLINE.scenario = 2 [BL 0] (fit points only)\n");
         }
-      o->flag |= 1024;
       LOG_TRACE ("SPLINE.num_fit_pts = %d [BS 74]\n", o->num_fit_pts);
       return 1; // found
     }

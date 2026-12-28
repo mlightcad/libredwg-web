@@ -43,6 +43,7 @@
 #include "dwg.h"
 #include "hash.h"
 #include "decode.h"
+#include "geom.h"
 #include "acds.h"
 #include "print.h"
 #include "free.h"
