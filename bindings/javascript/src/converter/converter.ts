@@ -664,14 +664,15 @@ export class LibreDwgConverter {
     // Some DWG writers (including LibreDWG's own) declare first_entity /
     // last_entity handles that resolve to no object, or only link a
     // partial ownership chain. Fall back to entity objects whose owner
-    // (ownerhandle / entmode via dwg_entity_owner) names this block.
+    // (ownerhandle / entmode via dwg_entity_owner) names this block, unless
+    // the list of the block is complete and doesn't have them.
     // For *Model_Space only, also pick up entities with no resolvable owner.
     if (this.orphanIndexDataPtr != null) {
       const orphans = this.convertOrphanOwnedEntities(
         this.orphanIndexDataPtr,
         obj,
         commonAttrs.handle,
-        isModelSpace(commonAttrs.name) === true
+        commonAttrs.name
       )
       if (orphans.length) {
         if (entities.length === 0) {
@@ -727,19 +728,28 @@ export class LibreDwgConverter {
    * for entities that are not reachable through the ownership chain, then
    * converts the entities owned by `blockHeaderPtr`.
    *
-   * @param includeOwnerless - When true (only for *Model_Space), also convert
-   *   entities that still have no resolvable owner after ownerhandle + entmode
-   *   fallback via dwg_entity_owner.
+   * @param blockName - For *Model_Space, also convert entities that still have
+   *   no resolvable owner after ownerhandle + entmode fallback via
+   *   dwg_entity_owner.
    */
   private convertOrphanOwnedEntities(
     data: Dwg_Data_Ptr,
     blockHeaderPtr: Dwg_Object_Ptr,
     ownerHandle: string,
-    includeOwnerless: boolean
+    blockName: string
   ): DwgEntity[] {
     this.ensureOrphanEntityIndex(data)
     const byBlock = this.orphanEntitiesByBlock ?? new Map<number, number[]>()
-    const owned = byBlock.get(blockHeaderPtr) ?? []
+    let owned = byBlock.get(blockHeaderPtr) ?? []
+    const includeOwnerless = isModelSpace(blockName)
+    const listed = owned.length
+      ? this.getListedEntities(data, blockHeaderPtr)
+      : undefined
+    if (listed) {
+      owned = owned.filter(index =>
+        listed.has(this.libredwg.dwg_get_object(data, index))
+      )
+    }
     const ownerless =
       includeOwnerless && this.ownerlessOrphanIndices
         ? this.ownerlessOrphanIndices
@@ -764,6 +774,103 @@ export class LibreDwgConverter {
       }
     }
     return entities
+  }
+
+  /**
+   * Returns the entities in the list of a block, or undefined if the list is
+   * empty, damaged or not from the file itself.
+   *
+   * An entity that names the block as its owner, but is missing from a complete
+   * list, is a leftover of an earlier version of the block, e.g. of a `*D`
+   * dimension picture before an update. It must not be drawn.
+   */
+  private getListedEntities(
+    data: Dwg_Data_Ptr,
+    blockHeaderPtr: Dwg_Object_Ptr
+  ): Set<Dwg_Object_Ptr> | undefined {
+    const libredwg = this.libredwg
+    // The length of the header section, 0 for a DXF. LibreDWG makes the lists of
+    // a DXF itself.
+    if (!libredwg.dwg_dynapi_header_data<number>(data, 'size')) return undefined
+
+    const version = libredwg.dwg_get_version_type(data).version
+    const item = libredwg.dwg_object_to_object_tio(blockHeaderPtr)
+    const get = (field: string) =>
+      libredwg.dwg_dynapi_entity_data<number>(item, field)
+    const listed = new Set<Dwg_Object_Ptr>()
+    // Adds an entity to the list. False if it is missing, belongs to another
+    // block, is BLOCK or ENDBLK or is already there, i.e. if the list is damaged.
+    const add = (obj: Dwg_Object_Ptr) => {
+      const etio = obj && libredwg.dwg_object_to_entity_tio(obj)
+      if (!etio || libredwg.dwg_entity_owner(etio) !== item) return false
+      const fixedtype = libredwg.dwg_object_get_fixedtype(obj)
+      if (
+        fixedtype === Dwg_Object_Type.DWG_TYPE_BLOCK ||
+        fixedtype === Dwg_Object_Type.DWG_TYPE_ENDBLK
+      ) {
+        return false
+      }
+      if (listed.has(obj)) return false
+      listed.add(obj)
+      return true
+    }
+
+    if (version >= 0x18) {
+      // R2004+: BLOCK_HEADER has the handles of all its entities.
+      const count = get('num_owned')
+      const entities = count ? get('entities') : 0
+      if (!entities) return undefined
+      const refs = libredwg.dwg_ptr_to_object_ref_ptr_array(entities, count)
+      for (const ref of refs) {
+        let obj = libredwg.dwg_ref_get_object(ref)
+        if (!obj && ref) {
+          const handle = libredwg.dwg_ref_get_handle_absolute_ref(ref)
+          if (handle) obj = libredwg.dwg_resolve_handle_silent(data, handle)
+        }
+        // AutoCAD skips missing and repeated entries. Neither makes an
+        // unlisted entity a member of the block.
+        if (!obj || listed.has(obj)) continue
+        if (!add(obj)) return undefined
+      }
+      return listed.size ? listed : undefined
+    }
+
+    if (version >= 0x11 && version < 0x18) {
+      // R13-R2000: a chain from first_entity to last_entity. In a complete one
+      // nothing is linked before the first and after the last entity.
+      // Follow the handles stored in the DWG: dwg_next_entity falls back to
+      // file order when a link is null, and get_next_owned_entity skips ATTDEF.
+      const link = (
+        obj: Dwg_Object_Ptr,
+        direction: 'prev_entity' | 'next_entity'
+      ): bigint => {
+        const etio = libredwg.dwg_object_to_entity_tio(obj)
+        if (libredwg.dwg_dynapi_common_data<number>(etio, 'nolinks')) {
+          const handle = libredwg.dwg_obj_get_handle_value(obj) ?? 0n
+          return direction === 'next_entity' ? handle + 1n : handle - 1n
+        }
+        const ref = libredwg.dwg_dynapi_common_data<number>(etio, direction)
+        return libredwg.dwg_ref_get_handle_absolute_ref(ref) ?? 0n
+      }
+      const last = libredwg.dwg_ref_get_object(get('last_entity'))
+      let current = libredwg.dwg_ref_get_object(get('first_entity'))
+      if (!add(current) || link(current, 'prev_entity') !== 0n) return undefined
+      while (current !== last) {
+        const nextHandle = link(current, 'next_entity')
+        if (!nextHandle) return undefined
+        const next = libredwg.dwg_resolve_handle_silent(data, nextHandle)
+        if (!add(next)) return undefined
+        if (
+          link(next, 'prev_entity') !==
+          libredwg.dwg_obj_get_handle_value(current)
+        ) {
+          return undefined
+        }
+        current = next
+      }
+      return link(last, 'next_entity') === 0n ? listed : undefined
+    }
+    return undefined
   }
 
   /**
@@ -844,6 +951,14 @@ export class LibreDwgConverter {
     for (const index of entityIndices) {
       if (claimed.has(index)) continue
       const obj = libredwg.dwg_get_object(data, index)
+      const fixedtype = obj ? libredwg.dwg_object_get_fixedtype(obj) : 0
+      if (
+        fixedtype === Dwg_Object_Type.DWG_TYPE_BLOCK ||
+        fixedtype === Dwg_Object_Type.DWG_TYPE_ENDBLK
+      ) {
+        // Never in the list of their block, and never converted.
+        continue
+      }
       const etio = obj ? libredwg.dwg_object_to_entity_tio(obj) : 0
       // Resolves ownerhandle, then entmode → MSPACE/PSPACE (LibreDWG).
       const ownerTio = etio ? libredwg.dwg_entity_owner(etio) : 0
