@@ -8812,11 +8812,6 @@ add_SPLINE (Dwg_Entity_SPLINE *restrict o, Bit_Chain *restrict dat,
           o->rational = 1;
           LOG_TRACE ("=> SPLINE.rational = 1 [B 0] (bit 2)\n");
         }
-      if (flag & 16)
-        {
-          o->weighted = 1;
-          LOG_TRACE ("=> SPLINE.weighted = 1 [B 0] (bit 4)\n");
-        }
       if (flag & 32)
         o->scenario = 2; // bezier: planar
       else
@@ -8877,7 +8872,6 @@ add_SPLINE (Dwg_Entity_SPLINE *restrict o, Bit_Chain *restrict dat,
           o->scenario = 2;
           LOG_TRACE ("=> SPLINE.scenario = 2 [BL 0] (fit points only)\n");
         }
-      o->flag |= 1024;
       LOG_TRACE ("SPLINE.num_fit_pts = %d [BS 74]\n", o->num_fit_pts);
       return 1; // found
     }
@@ -8946,6 +8940,14 @@ add_SPLINE (Dwg_Entity_SPLINE *restrict o, Bit_Chain *restrict dat,
           LOG_ERROR ("SPLINE.ctrl_pts[%d] overflow, max %d", j,
                      o->num_ctrl_pts);
           return 1; // found
+        }
+      if (!o->weighted)
+        {
+          // Omitted DXF weights default to 1.
+          BITCODE_BL k;
+          for (k = 0; k < o->num_ctrl_pts; k++)
+            o->ctrl_pts[k].w = 1.0;
+          o->weighted = 1;
         }
       o->ctrl_pts[j].w = pair->value.d;
       LOG_TRACE ("SPLINE.ctrl_pts[%d].w = %f [BD* 41]\n", *jp,

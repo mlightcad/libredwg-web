@@ -83,6 +83,8 @@ EXPORT int spline_to_bezier (const Dwg_Entity_SPLINE *spline,
 // caller.  Returns 0 if the fit points cannot be interpolated.
 EXPORT int spline_from_fit_points (const Dwg_Entity_SPLINE *spline,
                                    Dwg_Entity_SPLINE *out) __nonnull ((1, 2));
+// DXF group 70 of a SPLINE read from DWG.
+BITCODE_RS spline_dxf_flag (const Dwg_Entity_SPLINE *spline) __nonnull ((1));
 // The limits of spline_flatten: halvings per Bezier curve, points, and
 // evaluated points per knot span when there are no Bezier curves.
 #define BEZIER_MAX_DEPTH 16
