@@ -560,8 +560,7 @@ export class LibreDwgConverter {
    *
    * @param blockName - For *Model_Space, also convert entities that still have
    *   no resolvable owner after ownerhandle + entmode fallback via
-   *   dwg_entity_owner. For *Model_Space and *Paper_Space, ignore the list of
-   *   the block: LibreDWG can write a DWG where it misses entities of a layout.
+   *   dwg_entity_owner.
    */
   private convertOrphanOwnedEntities(
     data: Dwg_Data_Ptr,
@@ -573,11 +572,9 @@ export class LibreDwgConverter {
     const byBlock = this.orphanEntitiesByBlock ?? new Map<number, number[]>()
     let owned = byBlock.get(blockHeaderPtr) ?? []
     const includeOwnerless = isModelSpace(blockName)
-    const isLayout = includeOwnerless || isPaperSpace(blockName)
-    const listed =
-      owned.length && !isLayout
-        ? this.getListedEntities(data, blockHeaderPtr)
-        : undefined
+    const listed = owned.length
+      ? this.getListedEntities(data, blockHeaderPtr)
+      : undefined
     if (listed) {
       owned = owned.filter(index =>
         listed.has(this.libredwg.dwg_get_object(data, index))
@@ -654,32 +651,54 @@ export class LibreDwgConverter {
       const entities = count ? get('entities') : 0
       if (!entities) return undefined
       const refs = libredwg.dwg_ptr_to_object_ref_ptr_array(entities, count)
-      return refs.every(ref => add(libredwg.dwg_ref_get_object(ref)))
-        ? listed
-        : undefined
+      for (const ref of refs) {
+        let obj = libredwg.dwg_ref_get_object(ref)
+        if (!obj && ref) {
+          const handle = libredwg.dwg_ref_get_handle_absolute_ref(ref)
+          if (handle) obj = libredwg.dwg_resolve_handle_silent(data, handle)
+        }
+        // AutoCAD skips missing and repeated entries. Neither makes an
+        // unlisted entity a member of the block.
+        if (!obj || listed.has(obj)) continue
+        if (!add(obj)) return undefined
+      }
+      return listed.size ? listed : undefined
     }
 
-    if (version >= 0x11 && version < 0x16) {
-      // R13-R14: a chain from first_entity to last_entity. In a complete one
+    if (version >= 0x11 && version < 0x18) {
+      // R13-R2000: a chain from first_entity to last_entity. In a complete one
       // nothing is linked before the first and after the last entity.
-      // get_next_owned_entity is of no use here, it skips ATTDEF. R2000 has a
-      // chain too, but no leftovers were found there.
-      const isEnd = (obj: Dwg_Object_Ptr, link: string) => {
+      // Follow the handles stored in the DWG: dwg_next_entity falls back to
+      // file order when a link is null, and get_next_owned_entity skips ATTDEF.
+      const link = (
+        obj: Dwg_Object_Ptr,
+        direction: 'prev_entity' | 'next_entity'
+      ): bigint => {
         const etio = libredwg.dwg_object_to_entity_tio(obj)
-        const ref = libredwg.dwg_dynapi_common_data<number>(etio, link)
-        return (
-          !libredwg.dwg_dynapi_common_data<number>(etio, 'nolinks') &&
-          !libredwg.dwg_ref_get_absref(ref)
-        )
+        if (libredwg.dwg_dynapi_common_data<number>(etio, 'nolinks')) {
+          const handle = libredwg.dwg_obj_get_handle_value(obj) ?? 0n
+          return direction === 'next_entity' ? handle + 1n : handle - 1n
+        }
+        const ref = libredwg.dwg_dynapi_common_data<number>(etio, direction)
+        return libredwg.dwg_ref_get_handle_absolute_ref(ref) ?? 0n
       }
       const last = libredwg.dwg_ref_get_object(get('last_entity'))
       let current = libredwg.dwg_ref_get_object(get('first_entity'))
-      if (!add(current) || !isEnd(current, 'prev_entity')) return undefined
+      if (!add(current) || link(current, 'prev_entity') !== 0n) return undefined
       while (current !== last) {
-        current = libredwg.dwg_next_entity(current)
-        if (!add(current)) return undefined
+        const nextHandle = link(current, 'next_entity')
+        if (!nextHandle) return undefined
+        const next = libredwg.dwg_resolve_handle_silent(data, nextHandle)
+        if (!add(next)) return undefined
+        if (
+          link(next, 'prev_entity') !==
+          libredwg.dwg_obj_get_handle_value(current)
+        ) {
+          return undefined
+        }
+        current = next
       }
-      return isEnd(last, 'next_entity') ? listed : undefined
+      return link(last, 'next_entity') === 0n ? listed : undefined
     }
     return undefined
   }
