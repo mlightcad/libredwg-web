@@ -10,6 +10,7 @@ import {
   DwgAssocNetworkObject,
   DwgAssocVertexActionParamObject,
   DwgBlkRefObjectContextDataObject,
+  DwgBlockRepresentationObject,
   DwgDictionaryObject,
   DwgFcfObjectContextDataObject,
   DwgGroupObject,
@@ -67,6 +68,11 @@ export interface DwgDatabase {
     ASSOCEDGEACTIONPARAM: DwgAssocEdgeActionParamObject[]
     /** Annotative INSERT contexts (ACDB_BLKREFOBJECTCONTEXTDATA_CLASS). */
     BLKREFOBJECTCONTEXTDATA?: DwgBlkRefObjectContextDataObject[]
+    /**
+     * Links from changed dynamic block INSERTs to their original blocks
+     * (ACDB_BLOCKREPRESENTATION_DATA).
+     */
+    BLOCKREPRESENTATION?: DwgBlockRepresentationObject[]
     DICTIONARY: DwgDictionaryObject[]
     /** Annotative TOLERANCE contexts (ACDB_FCFOBJECTCONTEXTDATA_CLASS). */
     FCFOBJECTCONTEXTDATA?: DwgFcfObjectContextDataObject[]
