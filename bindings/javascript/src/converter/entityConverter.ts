@@ -563,18 +563,21 @@ export class LibreEntityConverter {
     }
   }
 
-  private convertEmbeddedMText(
-    entity: Dwg_Object_Entity_Ptr,
-    subclassName: string
-  ): DwgEmbeddedMText {
+  private convertEmbeddedMText(entity: Dwg_Object_Entity_Ptr): DwgEmbeddedMText {
     const libredwg = this.libredwg
-    const attachmentPoint = libredwg.dwg_dynapi_subclass_data<number>(entity, subclassName, 'attachment')
-    const insertionPoint = libredwg.dwg_dynapi_subclass_data<DwgPoint3D>(entity, subclassName, 'ins_pt')
-    const direction = libredwg.dwg_dynapi_subclass_data<DwgPoint3D>(entity, subclassName, 'x_axis_dir')
-    const rectHeight = libredwg.dwg_dynapi_subclass_data<number>(entity, subclassName, 'rect_height')
-    const rectWidth = libredwg.dwg_dynapi_subclass_data<number>(entity, subclassName, 'rect_width')
-    const extentsHeight = libredwg.dwg_dynapi_subclass_data<number>(entity, subclassName, 'extents_height')
-    const extentsWidth = libredwg.dwg_dynapi_subclass_data<number>(entity, subclassName, 'extents_width')
+    // dynapi subclass lookups take a pointer to the nested struct, not the
+    // parent ATTDEF/ATTRIB. 'ATTDEF_mtext' is not a dynapi subclass name.
+    const subclassName = 'AcDbMTextObjectEmbedded'
+    const mtextOffset = libredwg.dwg_dynapi_entity_field_offset(entity, 'mtext')
+    const mtext = mtextOffset > 0 ? ((entity + mtextOffset) as Dwg_Object_Entity_Ptr) : entity
+    const attachmentPoint = libredwg.dwg_dynapi_subclass_data<number>(mtext, subclassName, 'attachment')
+    const insertionPoint = libredwg.dwg_dynapi_subclass_data<DwgPoint3D>(mtext, subclassName, 'ins_pt')
+    const direction = libredwg.dwg_dynapi_subclass_data<DwgPoint3D>(mtext, subclassName, 'x_axis_dir')
+    const rectHeight = libredwg.dwg_dynapi_subclass_data<number>(mtext, subclassName, 'rect_height')
+    const rectWidth = libredwg.dwg_dynapi_subclass_data<number>(mtext, subclassName, 'rect_width')
+    const extentsHeight = libredwg.dwg_dynapi_subclass_data<number>(mtext, subclassName, 'extents_height')
+    const extentsWidth = libredwg.dwg_dynapi_subclass_data<number>(mtext, subclassName, 'extents_width')
+    const text = libredwg.dwg_dynapi_subclass_data<string>(mtext, subclassName, 'text') ?? ''
     // const columnType = libredwg.dwg_dynapi_subclass_value(entity, subclassName, 'column_type')
     //   .data as number
     // const columnWidth = libredwg.dwg_dynapi_subclass_value(entity, subclassName, 'column_width')
@@ -607,6 +610,7 @@ export class LibreEntityConverter {
     // )
 
     return {
+      text: text,
       insertionPoint: insertionPoint,
       rectHeight: rectHeight,
       rectWidth: rectWidth,
@@ -632,38 +636,48 @@ export class LibreEntityConverter {
 
     // Because the field name of text string in Dwg_Entity_ATTDEF is 'default_value'
     // instead of 'text_value'. So we need to get its value again using the correct
-    // field name.
+    // field name, and keep that corrected text object in the result.
     const textValue = libredwg.dwg_dynapi_entity_data<string>(entity, 'default_value')
     const text = this.convertTextBase(entity)
-    text.text = textValue
+    text.text = textValue ?? ''
 
     const prompt = libredwg.dwg_dynapi_entity_data<string>(entity, 'prompt')
     const tag = libredwg.dwg_dynapi_entity_data<string>(entity, 'tag')
     const flags = libredwg.dwg_dynapi_entity_data<number>(entity, 'flags')
     const fieldLength = libredwg.dwg_dynapi_entity_data<number>(entity, 'field_length')
+    // AutoCAD LockPositionInBlock is DXF 280. DWG stores it in
+    // lock_position_flag; the DXF decoder writes the ATTDEF 280 into
+    // is_locked_in_block and leaves lock_position_flag unset.
     const lockPositionFlag = libredwg.dwg_dynapi_entity_data<number>(entity, 'lock_position_flag')
+    const lockedInBlock = libredwg.dwg_dynapi_entity_data<number>(entity, 'is_locked_in_block')
     const duplicateRecordCloningFlag = libredwg.dwg_dynapi_entity_data<number>(entity, 'keep_duplicate_records')
     const isReallyLocked = libredwg.dwg_dynapi_entity_data<number>(entity, 'is_really_locked')
     // TODO: double check whether 'mtext_type' is 'mtextFlag'
     const mtextFlag = libredwg.dwg_dynapi_entity_data<number>(entity, 'mtext_type')
     const alignmentPoint = libredwg.dwg_dynapi_entity_data<DwgPoint2D>(entity, 'alignment_pt')
+    const mtext = this.convertEmbeddedMText(entity)
+    // R2018+ multiline ATTDEF keeps the displayed default in the embedded
+    // MTEXT. Fall back to it when DXF group 1 is empty, matching AutoCAD.
+    if (!text.text && mtextFlag > 1 && mtext.text) {
+      text.text = mtext.text
+    }
 
     return {
       type: 'ATTDEF',
       ...commonAttrs,
-      text: this.convertTextBase(entity),
+      text: text,
       prompt: prompt,
       tag: tag,
       flags: flags,
       fieldLength: fieldLength,
-      lockPositionFlag: lockPositionFlag > 0,
+      lockPositionFlag: lockPositionFlag > 0 || lockedInBlock > 0,
       duplicateRecordCloningFlag: duplicateRecordCloningFlag > 0,
       mtextFlag: mtextFlag,
       isReallyLocked: isReallyLocked > 0,
       alignmentPoint: alignmentPoint,
       annotationScale: 1, // TODO: Set the correct value
       attrTag: '', // TODO: Set the correct value
-      mtext: this.convertEmbeddedMText(entity, 'ATTDEF_mtext')
+      mtext: mtext
     }
   }
 
@@ -683,6 +697,10 @@ export class LibreEntityConverter {
     const mtextFlag = libredwg.dwg_dynapi_entity_data<number>(entity, 'mtext_type')
     const isReallyLocked = libredwg.dwg_dynapi_entity_data<number>(entity, 'is_really_locked')
     const alignmentPoint = libredwg.dwg_dynapi_entity_data<DwgPoint2D>(entity, 'alignment_pt')
+    const mtext = this.convertEmbeddedMText(entity)
+    if (!text.text && mtextFlag > 1 && mtext.text) {
+      text.text = mtext.text
+    }
 
     return {
       type: 'ATTRIB',
@@ -700,7 +718,7 @@ export class LibreEntityConverter {
       alignmentPoint: { ...alignmentPoint, z: 0 },
       annotationScale: 1, // TODO: Set the correct value
       attrTag: '', // TODO: Set the correct value
-      mtext: this.convertEmbeddedMText(entity, 'ATTDEF_mtext')
+      mtext: mtext
     }
   }
 
