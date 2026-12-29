@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import { Dwg_File_Type, LibreDwg } from '../dist/libredwg-web.js'
+
+const wasmDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'wasm')
 
 const sabBytes = new Uint8Array([
   ...new TextEncoder().encode('ASM BinaryFile4'),
@@ -281,9 +285,7 @@ test('converts a real DXF SURFACE with AcDs SAB after free', async () => {
     [0, 'EOF']
   ]
   const dxf = new TextEncoder().encode(pairs.flat().join('\n') + '\n')
-  const libredwg = await LibreDwg.create(
-    new URL('../wasm/', import.meta.url).pathname
-  )
+  const libredwg = await LibreDwg.create(wasmDir)
   const drawing = libredwg.dwg_read_data(dxf, Dwg_File_Type.DXF)
   assert.ok(drawing)
   let surface
@@ -398,9 +400,7 @@ test('associates real AcDs records by handle and ignores non-SAB data', async ()
     [0, 'EOF']
   ]
   const dxf = new TextEncoder().encode(pairs.flat().join('\n') + '\n')
-  const libredwg = await LibreDwg.create(
-    new URL('../wasm/', import.meta.url).pathname
-  )
+  const libredwg = await LibreDwg.create(wasmDir)
   const drawing = libredwg.dwg_read_data(dxf, Dwg_File_Type.DXF)
   assert.ok(drawing)
   const records = new Map()
@@ -638,9 +638,7 @@ test('converts REGION SAB and legacy SAT payloads', async () => {
 })
 
 test('retains the two real REGION SAB payloads after freeing their DWG', async () => {
-  const libredwg = await LibreDwg.create(
-    new URL('../wasm/', import.meta.url).pathname
-  )
+  const libredwg = await LibreDwg.create(wasmDir)
   const fixture = readFileSync(
     new URL('../../../test/test-data/example_2013.dwg', import.meta.url)
   )
@@ -668,9 +666,7 @@ test('retains the two real REGION SAB payloads after freeing their DWG', async (
 })
 
 test('retains real legacy REGION SAT text after freeing its DWG', async () => {
-  const libredwg = await LibreDwg.create(
-    new URL('../wasm/', import.meta.url).pathname
-  )
+  const libredwg = await LibreDwg.create(wasmDir)
   const fixture = readFileSync(
     new URL('../../../test/test-data/example_2000.dwg', import.meta.url)
   )

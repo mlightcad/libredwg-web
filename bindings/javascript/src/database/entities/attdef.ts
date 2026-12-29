@@ -5,6 +5,11 @@ import { DwgTextBase } from './text.js'
 
 export interface DwgEmbeddedMText {
   /**
+   * Embedded MTEXT contents (DXF group 1). AutoCAD stores the multiline
+   * attribute string here; empty for a single-line ATTDEF/ATTRIB.
+   */
+  text: string
+  /**
    * Insertion point
    */
   insertionPoint: DwgPoint3D
