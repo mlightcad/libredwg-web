@@ -329,6 +329,8 @@ export class LibreEntityConverter {
         ) {
           return this.convertSurface(entity_tio, commonAttrs, object_ptr)
         }
+        const proxy = this.convertUnknownEntity(commonAttrs, object_ptr)
+        if (proxy) return proxy
         this.unknownEntityCount++
       }
     }
@@ -2406,6 +2408,35 @@ export class LibreEntityConverter {
       meshNVertexCount: 0,
       surfaceMDensity: 0,
       surfaceNDensity: 0
+    }
+  }
+
+  /**
+   * Converts an entity of a class LibreDWG doesn't know (AEC, Civil, TCH_*...)
+   * to a proxy entity with the graphics saved in its common entity data, as
+   * AutoCAD shows it without the application. Returns undefined when nothing
+   * is saved: an empty stream is only its 8-byte header.
+   */
+  private convertUnknownEntity(
+    commonAttrs: DwgCommonAttributes,
+    objectPtr: Dwg_Object_Ptr
+  ): DwgProxyEntity | undefined {
+    const libredwg = this.libredwg
+    // The size in the stream header can be wrong, so use the real one.
+    const graphicsBytes = libredwg.dwg_entity_get_preview(objectPtr)
+    if (!graphicsBytes || graphicsBytes.length <= 8) return undefined
+
+    const applicationEntityClassId = libredwg.dwg_object_get_type(objectPtr)
+    const originalDxfName = this.getOriginalDxfName(applicationEntityClassId)
+    return {
+      type: 'ACAD_PROXY_ENTITY',
+      subclassMarker: 'AcDbProxyEntity',
+      ...commonAttrs,
+      proxyEntityClassId: 498,
+      applicationEntityClassId,
+      ...(originalDxfName ? { originalDxfName } : {}),
+      graphicsDataSize: graphicsBytes.length,
+      graphicsData: uint8ArrayToHexString(graphicsBytes)
     }
   }
 
