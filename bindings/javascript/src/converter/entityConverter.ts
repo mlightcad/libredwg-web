@@ -632,7 +632,7 @@ export class LibreEntityConverter {
 
     // Because the field name of text string in Dwg_Entity_ATTDEF is 'default_value'
     // instead of 'text_value'. So we need to get its value again using the correct
-    // field name.
+    // field name, and keep that corrected text object in the result.
     const textValue = libredwg.dwg_dynapi_entity_data<string>(entity, 'default_value')
     const text = this.convertTextBase(entity)
     text.text = textValue
@@ -651,7 +651,7 @@ export class LibreEntityConverter {
     return {
       type: 'ATTDEF',
       ...commonAttrs,
-      text: this.convertTextBase(entity),
+      text: text,
       prompt: prompt,
       tag: tag,
       flags: flags,
