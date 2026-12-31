@@ -333,6 +333,9 @@ decompress_R2004_section_tests (void)
  *   Stream ends exactly after the instruction opcode (case 0 needs 2 more
  *   bytes that aren't there).  With fix: returns DWG_ERR_INTERNALERROR.
  *
+ * Test C: the 0x20 header, which skips two bytes and reads the fourth,
+ *   while only src_size < 2 was rejected.  With fix: DWG_ERR_INTERNALERROR.
+ *
  * src_size = 8*251 = 2008 mirrors calloc(block_count=8, 251) in
  * read_data_page(); size_comp is an attacker-controlled page-header field.
  */
@@ -377,6 +380,22 @@ decompress_r2007_tests (void)
       ok ("decompress_r2007 (A read_instructions, B read_literal_length OOB)");
     else
       fail ("decompress_r2007 A (read_instructions OOB): r=%d", r);
+    free (src);
+    free (dst);
+  }
+
+  /* Test C */
+  {
+    BITCODE_RC *src = (BITCODE_RC *)calloc (1, 2);
+    BITCODE_RC *dst = (BITCODE_RC *)calloc (1, 4096);
+    int r;
+
+    src[0] = 0x20;
+    r = decompress_r2007 (dst, 4096, src, 2, dst + 4096);
+    if (r == (int)DWG_ERR_INTERNALERROR)
+      ok ("decompress_r2007 C (0x20 header OOB)");
+    else
+      fail ("decompress_r2007 C (0x20 header OOB): r=%d", r);
     free (src);
     free (dst);
   }
@@ -562,6 +581,126 @@ class_object_stream_tests (void)
   dwg_free (&dwg);
 }
 
+/* A R2018 multi-line ATTRIB with 65536 reactors of its embedded MTEXT, but
+   without their handles. They were all read past the handle stream, also
+   when the object was freed: with a 32-bit number and a logged error for
+   each handle this never ended. GH #1642 */
+static void
+attrib_mtext_reactors_test (void)
+{
+  // with its sizes and the CRC
+  unsigned char attrib[]
+      = { 0x7f, 0x00, 0x23, 0x00, 0x80, 0x4c, 0x65, 0x5a, 0x00, 0x00, 0x87,
+          0x7b, 0x26, 0xa6, 0x66, 0x66, 0x66, 0x66, 0x72, 0x4f, 0xc0, 0x00,
+          0x00, 0x00, 0x00, 0x00, 0x3e, 0x0f, 0xc0, 0x00, 0x00, 0x00, 0x00,
+          0x00, 0x01, 0x10, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+          0x0c, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00,
+          0x00, 0x00, 0x00, 0x00, 0xf0, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00,
+          0x00, 0x00, 0x00, 0x00, 0x02, 0x80, 0x00, 0x00, 0x10, 0x0a, 0x80,
+          0x00, 0x10, 0x04, 0x00, 0x42, 0xd8, 0x80, 0x1b, 0x00, 0x1b, 0xc0,
+          0x1a, 0xc0, 0x1b, 0xc0, 0x1d, 0x00, 0x19, 0x40, 0x1a, 0xc0, 0x1c,
+          0xc0, 0x1d, 0x00, 0x00, 0x00, 0x10, 0x96, 0x20, 0x06, 0xc0, 0x06,
+          0xf0, 0x06, 0xb0, 0x06, 0xf0, 0x07, 0x40, 0x06, 0x10, 0x06, 0x70,
+          0x00, 0x00, 0x05, 0x40, 0x1a, 0x88, 0x82, 0x88, 0x88, 0xdb, 0x7f };
+  Bit_Chain dat = EMPTY_CHAIN (sizeof (attrib));
+  Dwg_Data dwg = { 0 };
+  Dwg_Entity_ATTRIB *_obj = NULL;
+  int error;
+
+  dwg.header.version = dwg.header.from_version = R_2018;
+  dwg.object_map = hash_new (16);
+  dat.version = dat.from_version = R_2018;
+  dat.chain = attrib;
+  error = dwg_decode_add_object (&dwg, &dat, &dat, 0);
+  if (error <= 0)
+    error = dwg_decode_add_object (&dwg, &dat, &dat, 0);
+  loglevel = is_make_silent () ? 0 : 2; // changed by reading a DWG
+  if (dwg.num_objects == 1 && dwg.object[0].fixedtype == DWG_TYPE_ATTRIB
+      && dwg.object[0].tio.entity)
+    _obj = dwg.object[0].tio.entity->tio.ATTRIB;
+  if (!_obj || _obj->mtext_type != 2)
+    fail ("ATTRIB with an embedded MTEXT: error 0x%x", error);
+  else if (error > 0 && (error & DWG_ERR_VALUEOUTOFBOUNDS)
+           && !_obj->mtext.num_reactors)
+    ok ("ATTRIB rejects MTEXT reactors past the handle stream");
+  else
+    fail ("ATTRIB reads %u MTEXT reactors past the handle stream, error 0x%x",
+          (unsigned)_obj->mtext.num_reactors, error);
+  dwg_free (&dwg);
+}
+
+static void
+section_growth_test (void)
+{
+  Dwg_Data dwg = { 0 };
+  Dwg_Section_Info info = { 0 };
+  Dwg_Section *pages[2];
+  int error;
+
+  error = add_section (&dwg);
+  if (error)
+    {
+      fail ("Cannot allocate section map");
+      return;
+    }
+  dwg.header.section[0].address = 1234;
+  pages[0] = dwg.header.section;
+  pages[1] = NULL;
+  info.sections = pages;
+  info.num_sections = 2;
+  dwg.header.section_info = &info;
+  dwg.header.section_infohdr.num_desc = 1;
+  error = add_section (&dwg);
+  if (!error && pages[0] == dwg.header.section
+      && pages[0]->address == 1234 && !pages[1]
+      && dwg.header.num_sections == 2)
+    ok ("Section map growth preserves borrowed page pointers");
+  else
+    fail ("Section map growth invalidates borrowed page pointers");
+  free (dwg.header.section);
+}
+
+static void
+template_section_growth_test (void)
+{
+  Dwg_Data dwg = { 0 };
+  Dwg_Section_Info infos[2] = { { 0 } };
+  Dwg_Section *page;
+  Bit_Chain dat = { 0 }, sec_dat = { 0 };
+  int saved_teigha = is_teigha;
+  int error;
+
+  if (add_section (&dwg))
+    {
+      fail ("Cannot allocate template regression section map");
+      return;
+    }
+  dwg.header.section[0].address = 1234;
+  page = dwg.header.section;
+  infos[0].fixedtype = SECTION_TEMPLATE;
+  infos[0].size = 4;
+  infos[0].unknown = 1;
+  infos[1].fixedtype = SECTION_ACDS;
+  infos[1].num_sections = 1;
+  infos[1].sections = &page;
+  dwg.header.section_info = infos;
+  dwg.header.section_infohdr.num_desc = 2;
+  is_teigha = 1;
+  /* Stop at the decompression-size guard, after the real template fixup. */
+  error = read_2004_compressed_section (&dat, &dwg, &sec_dat,
+                                        SECTION_TEMPLATE);
+  is_teigha = saved_teigha;
+  if (error == DWG_ERR_VALUEOUTOFBOUNDS
+      && dwg.header.num_sections == 2 && infos[0].num_sections == 1
+      && infos[0].sections[0] == &dwg.header.section[1]
+      && page == dwg.header.section && page->address == 1234)
+    ok ("Teigha template growth preserves the later ACDS page");
+  else
+    fail ("Teigha template growth invalidates section pages");
+  free (infos[0].sections);
+  free (dwg.header.section);
+}
+
 int
 main (int argc, char const *argv[])
 {
@@ -578,6 +717,9 @@ main (int argc, char const *argv[])
   read_2004_compressed_section_tests ();
   decode_3dsolid_tests ();
   class_object_stream_tests ();
+  attrib_mtext_reactors_test ();
+  section_growth_test ();
+  template_section_growth_test ();
 
   return numfailed () ? 1 : 0;
 }
