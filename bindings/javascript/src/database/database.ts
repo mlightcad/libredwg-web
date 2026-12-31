@@ -12,6 +12,7 @@ import {
   DwgBlkRefObjectContextDataObject,
   DwgBlockRepresentationObject,
   DwgDictionaryObject,
+  DwgDictionaryVarObject,
   DwgFcfObjectContextDataObject,
   DwgGroupObject,
   DwgImageDefObject,
@@ -74,6 +75,8 @@ export interface DwgDatabase {
      */
     BLOCKREPRESENTATION?: DwgBlockRepresentationObject[]
     DICTIONARY: DwgDictionaryObject[]
+    /** Variables stored in the AcDbVariableDictionary dictionary. */
+    DICTIONARYVAR?: DwgDictionaryVarObject[]
     /** Annotative TOLERANCE contexts (ACDB_FCFOBJECTCONTEXTDATA_CLASS). */
     FCFOBJECTCONTEXTDATA?: DwgFcfObjectContextDataObject[]
     GROUP: DwgGroupObject[]

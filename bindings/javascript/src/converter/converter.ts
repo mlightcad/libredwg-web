@@ -20,6 +20,7 @@ import {
   DwgCommonTableEntry,
   DwgDatabase,
   DwgDictionaryObject,
+  DwgDictionaryVarObject,
   DwgDimStyleTableEntry,
   DwgEntity,
   DwgFcfObjectContextDataObject,
@@ -122,6 +123,7 @@ export class LibreDwgConverter {
     const mtextContexts: DwgMTextObjectContextDataObject[] = []
     const textContexts: DwgTextObjectContextDataObject[] = []
     const blockRepresentations: DwgBlockRepresentationObject[] = []
+    const dictionaryVars: DwgDictionaryVarObject[] = []
     const scales: DwgScaleObject[] = []
     const db: DwgDatabase = {
       tables: {
@@ -158,6 +160,7 @@ export class LibreDwgConverter {
         BLKREFOBJECTCONTEXTDATA: blkRefContexts,
         BLOCKREPRESENTATION: blockRepresentations,
         DICTIONARY: [],
+        DICTIONARYVAR: dictionaryVars,
         FCFOBJECTCONTEXTDATA: fcfContexts,
         GROUP: [],
         IMAGEDEF: [],
@@ -311,6 +314,9 @@ export class LibreDwgConverter {
               break
             case Dwg_Object_Type.DWG_TYPE_DICTIONARY:
               db.objects.DICTIONARY.push(this.convertDictionary(tio, obj))
+              break
+            case Dwg_Object_Type.DWG_TYPE_DICTIONARYVAR:
+              dictionaryVars.push(this.convertDictionaryVar(tio, obj))
               break
             case Dwg_Object_Type.DWG_TYPE_GROUP:
               db.objects.GROUP.push(this.convertGroup(tio, obj))
@@ -1464,6 +1470,18 @@ export class LibreDwgConverter {
       isHardOwner: !!isHardOwner,
       cloningFlag: cloningFlag,
       entries: entries
+    }
+  }
+
+  private convertDictionaryVar(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr
+  ): DwgDictionaryVarObject {
+    const libredwg = this.libredwg
+    return {
+      ...this.getCommonObjectAttrs(obj),
+      schema: libredwg.dwg_dynapi_entity_data<number>(item, 'schema') ?? 0,
+      value: libredwg.dwg_dynapi_entity_data<string>(item, 'strvalue') ?? ''
     }
   }
 
