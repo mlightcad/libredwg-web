@@ -1,4 +1,5 @@
 #include <emscripten/bind.h>
+#include <string>
 #include "dwg.h"
 #include "dwg_api.h"
 
@@ -32,6 +33,9 @@ typedef uintptr_t Dwg_Object_Object_Ptr;
 typedef uintptr_t Dwg_Object_Entity_Ptr;
 
 emscripten::val char_array_to_js_object(char* utf8);
+
+/* Convert a LibreDWG Dwg_String (BITCODE_T) to UTF-8. */
+std::string bitcode_t_to_utf8(BITCODE_T s);
 
 emscripten::val handle_to_js_object(Dwg_Handle* handle);
 

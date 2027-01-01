@@ -1934,7 +1934,7 @@ export class LibreDwgConverter {
         numPoints > 0 && pointsPtr
           ? libredwg.dwg_ptr_to_point3d_array(pointsPtr, numPoints)
           : [],
-      flag290: !!libredwg.dwg_dynapi_entity_data<number>(item, 'b290'),
+      flag290: !!libredwg.dwg_dynapi_entity_data<number>(item, 'hookline_dir'),
       xDirection: libredwg.dwg_dynapi_entity_data<DwgPoint3D>(
         item,
         'x_direction'

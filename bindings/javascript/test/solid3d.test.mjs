@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { Dwg_File_Type, LibreDwg } from '../dist/libredwg-web.js'
+import { Dwg_File_Type, Dwg_Object_Type, LibreDwg } from '../dist/libredwg-web.js'
 
 const wasmDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'wasm')
 
@@ -24,7 +24,7 @@ test('preserves generic SURFACE aliased as PLANESURFACE with owned SAB', async (
   const libredwg = {
     dwg_object_to_entity: () => 1,
     dwg_object_to_entity_tio: () => 2,
-    dwg_object_get_fixedtype: () => 683, // DWG_TYPE_PLANESURFACE
+    dwg_object_get_fixedtype: () => Dwg_Object_Type.DWG_TYPE_PLANESURFACE,
     dwg_object_get_dxfname: () => 'SURFACE',
     dwg_object_get_type: () => 500,
     dwg_dynapi_entity_data: (_entity, field) => {
@@ -103,7 +103,7 @@ test('converts native PLANESURFACE (not only aliased SURFACE dxfname)', async ()
   const libredwg = {
     dwg_object_to_entity: () => 1,
     dwg_object_to_entity_tio: () => 2,
-    dwg_object_get_fixedtype: () => 683, // DWG_TYPE_PLANESURFACE
+    dwg_object_get_fixedtype: () => Dwg_Object_Type.DWG_TYPE_PLANESURFACE,
     dwg_object_get_dxfname: () => 'PLANESURFACE',
     dwg_object_get_type: () => 500,
     dwg_dynapi_entity_data: (_entity, field) => {
@@ -183,7 +183,7 @@ test('clamps garbage isolines and defaults each axis independently', async () =>
   const libredwg = {
     dwg_object_to_entity: () => 1,
     dwg_object_to_entity_tio: () => 2,
-    dwg_object_get_fixedtype: () => 683,
+    dwg_object_get_fixedtype: () => Dwg_Object_Type.DWG_TYPE_PLANESURFACE,
     dwg_object_get_dxfname: () => 'PLANESURFACE',
     dwg_object_get_type: () => 500,
     dwg_dynapi_entity_data: (_entity, field) => values[field],

@@ -1,16 +1,16 @@
 // TypeScript bindings for emscripten-generated code.  Automatically generated at compile time.
 declare namespace RuntimeExports {
     namespace FS {
-        export let root: any;
-        export let mounts: any[];
+        export let root: null;
+        export let mounts: never[];
         export let devices: {};
-        export let streams: any[];
+        export let streams: never[];
         export let nextInode: number;
-        export let nameTable: any;
+        export let nameTable: null;
         export let currentPath: string;
         export let initialized: boolean;
         export let ignorePermissions: boolean;
-        export let filesystems: any;
+        export let filesystems: null;
         export let syncFSRequests: number;
         export { ErrnoError };
         export { FSStream };
@@ -132,18 +132,18 @@ declare namespace RuntimeExports {
             isRoot: boolean;
             exists: boolean;
             error: number;
-            name: any;
-            path: any;
-            object: any;
+            name: null;
+            path: null;
+            object: null;
             parentExists: boolean;
-            parentPath: any;
-            parentObject: any;
+            parentPath: null;
+            parentObject: null;
         };
         export function createPath(parent: any, path: any, canRead: any, canWrite: any): any;
         export function createFile(parent: any, name: any, properties: any, canRead: any, canWrite: any): any;
         export function createDataFile(parent: any, name: any, data: any, canRead: any, canWrite: any, canOwn: any): void;
         export function createDevice(parent: any, name: any, input: any, output: any): any;
-        export function forceLoadFile(obj: any): boolean;
+        export function forceLoadFile(obj: any): true | undefined;
         export function createLazyFile(parent: any, name: any, url: any, canRead: any, canWrite: any): any;
     }
     let ENV: {};
@@ -153,13 +153,13 @@ declare namespace RuntimeExports {
      * @param {Array=} args
      * @param {Object=} opts
      */
-    function ccall(ident: any, returnType?: (string | null) | undefined, argTypes?: any[] | undefined, args?: any[] | undefined, opts?: any | undefined): any;
+    function ccall(ident: any, returnType?: (string | null) | undefined, argTypes?: any[] | undefined, args?: any[] | undefined, opts?: Object | undefined): any;
     /**
      * @param {string=} returnType
      * @param {Array=} argTypes
      * @param {Object=} opts
      */
-    function cwrap(ident: any, returnType?: string | undefined, argTypes?: any[] | undefined, opts?: any | undefined): any;
+    function cwrap(ident: any, returnType?: string | undefined, argTypes?: any[] | undefined, opts?: Object | undefined): any;
     /**
      * Given a pointer 'ptr' to a null-terminated UTF8-encoded string in the
      * emscripten HEAP, returns a copy of that string as a Javascript String object.
@@ -206,7 +206,7 @@ declare class FSNode {
     stream_ops: {};
     readMode: number;
     writeMode: number;
-    mounted: any;
+    mounted: null;
     parent: any;
     mount: any;
     id: number;
@@ -259,7 +259,7 @@ export interface ClassHandle {
 export interface Dwg_Version_TypeValue<T extends number> {
   value: T;
 }
-export type Dwg_Version_Type = Dwg_Version_TypeValue<0>|Dwg_Version_TypeValue<1>|Dwg_Version_TypeValue<2>|Dwg_Version_TypeValue<3>|Dwg_Version_TypeValue<4>|Dwg_Version_TypeValue<5>|Dwg_Version_TypeValue<6>|Dwg_Version_TypeValue<7>|Dwg_Version_TypeValue<8>|Dwg_Version_TypeValue<9>|Dwg_Version_TypeValue<10>|Dwg_Version_TypeValue<11>|Dwg_Version_TypeValue<12>|Dwg_Version_TypeValue<13>|Dwg_Version_TypeValue<14>|Dwg_Version_TypeValue<15>|Dwg_Version_TypeValue<16>|Dwg_Version_TypeValue<17>|Dwg_Version_TypeValue<18>|Dwg_Version_TypeValue<18>|Dwg_Version_TypeValue<19>|Dwg_Version_TypeValue<20>|Dwg_Version_TypeValue<21>|Dwg_Version_TypeValue<22>|Dwg_Version_TypeValue<23>|Dwg_Version_TypeValue<24>|Dwg_Version_TypeValue<25>|Dwg_Version_TypeValue<26>|Dwg_Version_TypeValue<27>|Dwg_Version_TypeValue<28>|Dwg_Version_TypeValue<29>|Dwg_Version_TypeValue<30>|Dwg_Version_TypeValue<31>|Dwg_Version_TypeValue<32>|Dwg_Version_TypeValue<33>|Dwg_Version_TypeValue<34>|Dwg_Version_TypeValue<35>|Dwg_Version_TypeValue<36>|Dwg_Version_TypeValue<37>|Dwg_Version_TypeValue<38>|Dwg_Version_TypeValue<39>|Dwg_Version_TypeValue<40>|Dwg_Version_TypeValue<41>|Dwg_Version_TypeValue<42>;
+export type Dwg_Version_Type = Dwg_Version_TypeValue<-1>|Dwg_Version_TypeValue<0>|Dwg_Version_TypeValue<1>|Dwg_Version_TypeValue<2>|Dwg_Version_TypeValue<3>|Dwg_Version_TypeValue<3>|Dwg_Version_TypeValue<4>|Dwg_Version_TypeValue<5>|Dwg_Version_TypeValue<6>|Dwg_Version_TypeValue<7>|Dwg_Version_TypeValue<8>|Dwg_Version_TypeValue<9>|Dwg_Version_TypeValue<10>|Dwg_Version_TypeValue<11>|Dwg_Version_TypeValue<12>|Dwg_Version_TypeValue<13>|Dwg_Version_TypeValue<14>|Dwg_Version_TypeValue<15>|Dwg_Version_TypeValue<16>|Dwg_Version_TypeValue<16>|Dwg_Version_TypeValue<17>|Dwg_Version_TypeValue<18>|Dwg_Version_TypeValue<19>|Dwg_Version_TypeValue<20>|Dwg_Version_TypeValue<21>|Dwg_Version_TypeValue<22>|Dwg_Version_TypeValue<23>|Dwg_Version_TypeValue<24>|Dwg_Version_TypeValue<25>|Dwg_Version_TypeValue<26>|Dwg_Version_TypeValue<27>|Dwg_Version_TypeValue<28>|Dwg_Version_TypeValue<29>|Dwg_Version_TypeValue<30>|Dwg_Version_TypeValue<31>|Dwg_Version_TypeValue<32>|Dwg_Version_TypeValue<33>|Dwg_Version_TypeValue<34>|Dwg_Version_TypeValue<35>;
 
 export interface Dwg_Class_StabilityValue<T extends number> {
   value: T;
@@ -318,7 +318,7 @@ export interface dwg_point_2d extends ClassHandle {
 }
 
 interface EmbindModule {
-  Dwg_Version_Type: {R_INVALID: Dwg_Version_TypeValue<0>, R_1_1: Dwg_Version_TypeValue<1>, R_1_2: Dwg_Version_TypeValue<2>, R_1_3: Dwg_Version_TypeValue<3>, R_1_4: Dwg_Version_TypeValue<4>, R_2_0b: Dwg_Version_TypeValue<5>, R_2_0: Dwg_Version_TypeValue<6>, R_2_10: Dwg_Version_TypeValue<7>, R_2_21: Dwg_Version_TypeValue<8>, R_2_22: Dwg_Version_TypeValue<9>, R_2_4: Dwg_Version_TypeValue<10>, R_2_5: Dwg_Version_TypeValue<11>, R_2_6: Dwg_Version_TypeValue<12>, R_9: Dwg_Version_TypeValue<13>, R_9c1: Dwg_Version_TypeValue<14>, R_10: Dwg_Version_TypeValue<15>, R_11b1: Dwg_Version_TypeValue<16>, R_11b2: Dwg_Version_TypeValue<17>, R_11: Dwg_Version_TypeValue<18>, R_12: Dwg_Version_TypeValue<18>, R_13b1: Dwg_Version_TypeValue<19>, R_13b2: Dwg_Version_TypeValue<20>, R_13: Dwg_Version_TypeValue<21>, R_13c3: Dwg_Version_TypeValue<22>, R_14: Dwg_Version_TypeValue<23>, R_2000b: Dwg_Version_TypeValue<24>, R_2000: Dwg_Version_TypeValue<25>, R_2000i: Dwg_Version_TypeValue<26>, R_2002: Dwg_Version_TypeValue<27>, R_2004a: Dwg_Version_TypeValue<28>, R_2004b: Dwg_Version_TypeValue<29>, R_2004c: Dwg_Version_TypeValue<30>, R_2004: Dwg_Version_TypeValue<31>, R_2007a: Dwg_Version_TypeValue<32>, R_2007b: Dwg_Version_TypeValue<33>, R_2007: Dwg_Version_TypeValue<34>, R_2010b: Dwg_Version_TypeValue<35>, R_2010: Dwg_Version_TypeValue<36>, R_2013b: Dwg_Version_TypeValue<37>, R_2013: Dwg_Version_TypeValue<38>, R_2018b: Dwg_Version_TypeValue<39>, R_2018: Dwg_Version_TypeValue<40>, R_2022b: Dwg_Version_TypeValue<41>, R_AFTER: Dwg_Version_TypeValue<42>};
+  Dwg_Version_Type: {R_INVALID: Dwg_Version_TypeValue<-1>, R_1_1: Dwg_Version_TypeValue<0>, R_1_2: Dwg_Version_TypeValue<1>, R_1_40: Dwg_Version_TypeValue<2>, R_1_50: Dwg_Version_TypeValue<3>, R_2_20b: Dwg_Version_TypeValue<3>, R_2_20: Dwg_Version_TypeValue<4>, R_2_10: Dwg_Version_TypeValue<5>, R_2_21: Dwg_Version_TypeValue<6>, R_2_22: Dwg_Version_TypeValue<7>, R_2_4: Dwg_Version_TypeValue<8>, R_2_5: Dwg_Version_TypeValue<9>, R_2_6: Dwg_Version_TypeValue<10>, R_9: Dwg_Version_TypeValue<11>, R_9c1: Dwg_Version_TypeValue<12>, R_10: Dwg_Version_TypeValue<13>, R_11b1: Dwg_Version_TypeValue<14>, R_11b2: Dwg_Version_TypeValue<15>, R_11: Dwg_Version_TypeValue<16>, R_12: Dwg_Version_TypeValue<16>, R_13b1: Dwg_Version_TypeValue<17>, R_13b2: Dwg_Version_TypeValue<18>, R_13: Dwg_Version_TypeValue<19>, R_13c3: Dwg_Version_TypeValue<20>, R_14: Dwg_Version_TypeValue<21>, R_2000b: Dwg_Version_TypeValue<22>, R_2000: Dwg_Version_TypeValue<23>, R_2000i: Dwg_Version_TypeValue<24>, R_2004: Dwg_Version_TypeValue<25>, R_2005: Dwg_Version_TypeValue<26>, R_2007: Dwg_Version_TypeValue<27>, R_2010b: Dwg_Version_TypeValue<28>, R_2010: Dwg_Version_TypeValue<29>, R_2013b: Dwg_Version_TypeValue<30>, R_2013: Dwg_Version_TypeValue<31>, R_2018b: Dwg_Version_TypeValue<32>, R_2018: Dwg_Version_TypeValue<33>, R_2022b: Dwg_Version_TypeValue<34>, R_AFTER: Dwg_Version_TypeValue<35>};
   Dwg_Class_Stability: {STABLE: Dwg_Class_StabilityValue<0>, UNSTABLE: Dwg_Class_StabilityValue<1>, DEBUGGING: Dwg_Class_StabilityValue<2>, UNHANDLED: Dwg_Class_StabilityValue<3>};
   Dwg_Entity_Sections: {ENTITY_SECTION: Dwg_Entity_SectionsValue<0>, BLOCKS_SECTION: Dwg_Entity_SectionsValue<64>, EXTRA_SECTION: Dwg_Entity_SectionsValue<128>};
   Dwg_Object_Supertype: {SUPERTYPE_ENTITY: Dwg_Object_SupertypeValue<0>, SUPERTYPE_OBJECT: Dwg_Object_SupertypeValue<1>};

@@ -213,15 +213,15 @@ export class LibreEntityConverter {
         return this.convertModelerGeometry(entity_tio, commonAttrs, 'REGION')
       } else if (
         fixedtype == Dwg_Object_Type.DWG_TYPE_PLANESURFACE ||
+        fixedtype == Dwg_Object_Type.DWG_TYPE_SURFACE ||
         fixedtype == Dwg_Object_Type.DWG_TYPE_EXTRUDEDSURFACE ||
         fixedtype == Dwg_Object_Type.DWG_TYPE_LOFTEDSURFACE ||
         fixedtype == Dwg_Object_Type.DWG_TYPE_REVOLVEDSURFACE ||
         fixedtype == Dwg_Object_Type.DWG_TYPE_SWEPTSURFACE ||
         fixedtype == Dwg_Object_Type.DWG_TYPE_NURBSURFACE
       ) {
-        // DXF SURFACE is aliased to PLANESURFACE in LibreDWG while keeping
-        // dxfname "SURFACE". Native PLANESURFACE / procedural surfaces use
-        // their own dxfname but share the same ACIS modeler payload.
+        // Native PLANESURFACE / SURFACE / procedural surfaces share the same
+        // ACIS modeler payload.
         return this.convertSurface(entity_tio, commonAttrs, object_ptr)
       } else if (fixedtype == Dwg_Object_Type.DWG_TYPE_ARC) {
         return this.convertArc(entity_tio, commonAttrs)

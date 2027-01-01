@@ -1,7 +1,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include "binding_common.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "bits.h"
+#ifdef __cplusplus
+}
+#endif
 
 emscripten::val char_array_to_js_object(char* utf8) {
   emscripten::val str_obj = emscripten::val::object();
@@ -9,6 +15,17 @@ emscripten::val char_array_to_js_object(char* utf8) {
   str_obj.set("data", str);
   str_obj.set("bin", dwg_ptr_to_unsigned_char_array((unsigned char*)utf8, str.length()));
   return str_obj;
+}
+
+std::string bitcode_t_to_utf8(BITCODE_T s) {
+  if (!s)
+    return std::string();
+  char *u8 = bit_T_to_utf8(s);
+  if (!u8)
+    return std::string();
+  std::string out(u8);
+  bit_free_T_utf8(u8, s);
+  return out;
 }
 
 emscripten::val handle_to_js_object(Dwg_Handle* handle) {
@@ -35,8 +52,8 @@ emscripten::val color_to_js_object(const Dwg_Color* color) {
   color_obj.set("flag", color->flag);
   color_obj.set("rgb", color->rgb);
   color_obj.set("method", static_cast<int>(color->method));
-  color_obj.set("name", std::string(color->name));
-  color_obj.set("book_name", std::string(color->book_name));
+  color_obj.set("name", bitcode_t_to_utf8(color->name));
+  color_obj.set("book_name", bitcode_t_to_utf8(color->book_name));
   color_obj.set("alpha_type", color->alpha_type);
   color_obj.set("alpha", color->alpha);
   return color_obj;
@@ -187,7 +204,7 @@ emscripten::val dwg_ptr_to_wchar_string_array(BITCODE_TU* array, size_t size) {
   for (size_t i = 0; i < size; ++i) {
     BITCODE_TU wstr = (BITCODE_TU)array[i];
     if (wstr) {
-      char *utf8 = bit_convert_TU(wstr);
+      char *utf8 = bit_TU_to_utf8(wstr);
       if (wstr && !utf8) {
         jsArray.call<void>("push", emscripten::val::null());
       } else {
@@ -265,27 +282,7 @@ emscripten::val dwg_ptr_to_point4d_array_wrapper(uintptr_t array_ptr, size_t siz
 }
 
 static std::string ltype_dash_text_to_utf8(const Dwg_LTYPE_dash& dash) {
-  if (!dash.text)
-    return std::string();
-
-  // R2007+ stores dash text as UCS-2LE inside strings_area. Treating it as a
-  // C string stops at the first 0x00, which is the high byte of ASCII chars.
-  bool is_tu = false;
-  if (dash.parent) {
-    int error = 0;
-    Dwg_Data* dwg = dwg_obj_generic_dwg(dash.parent, &error);
-    if (dwg)
-      is_tu = IS_FROM_TU_DWG(dwg);
-  }
-  if (is_tu) {
-    char* utf8 = bit_convert_TU((BITCODE_TU)dash.text);
-    if (!utf8)
-      return std::string();
-    std::string out(utf8);
-    free(utf8);
-    return out;
-  }
-  return std::string(dash.text);
+  return bitcode_t_to_utf8(dash.text);
 }
 
 emscripten::val dwg_ptr_to_ltype_dash_array_wrapper(uintptr_t array_ptr, size_t size) {
@@ -323,7 +320,7 @@ emscripten::val dwg_ptr_to_table_cell_array_wrapper(uintptr_t array_ptr, size_t 
     cell_obj.set("merged_width_flag", cell.merged_width_flag);
     cell_obj.set("merged_height_flag", cell.merged_height_flag);
     cell_obj.set("rotation", cell.rotation);
-    cell_obj.set("text_value", std::string(cell.text_value));
+    cell_obj.set("text_value", bitcode_t_to_utf8(cell.text_value));
     cell_obj.set("text_style", reinterpret_cast<uintptr_t>(cell.text_style));
     cell_obj.set("block_handle", object_ref_to_js_object(cell.block_handle));
     cell_obj.set("block_scale", cell.block_scale);
@@ -354,7 +351,7 @@ emscripten::val dwg_ptr_to_table_cell_array_wrapper(uintptr_t array_ptr, size_t 
       auto attr_def = cell.attr_defs[j];
       emscripten::val attr_def_obj = emscripten::val::object();
       attr_def_obj.set("attdef", object_ref_to_js_object(attr_def.attdef));
-      attr_def_obj.set("text", std::string(attr_def.text));
+      attr_def_obj.set("text", bitcode_t_to_utf8(attr_def.text));
       attr_def_obj.set("index", attr_def.index);
       attr_defs_obj.call<void>("push", attr_def_obj);
     }
@@ -964,9 +961,8 @@ emscripten::val dwg_object_entity_get_xdata_wrapper(Dwg_Object_Entity_Ptr ent_pt
       emscripten::val eed_obj = emscripten::val::object();
       Dwg_Object *appid = dwg_resolve_handle(ent->dwg, eed->handle.value);
       if (appid && appid->fixedtype == DWG_TYPE_APPID) {
-        char *utf8 = bit_convert_TU((BITCODE_TU)appid->tio.object->tio.APPID->name);
-        eed_obj.set("appName", utf8 ? std::string(utf8) : std::string("ACAD"));
-        free(utf8);
+        std::string appName = bitcode_t_to_utf8(appid->tio.object->tio.APPID->name);
+        eed_obj.set("appName", appName.empty() ? std::string("ACAD") : appName);
       } else {
         eed_obj.set("appName", std::string("ACAD"));
       }
@@ -985,7 +981,7 @@ emscripten::val dwg_object_entity_get_xdata_wrapper(Dwg_Object_Entity_Ptr ent_pt
           if (!data->u.eed_0.length)
             entry_obj.set("value", std::string(""));
           else if (data->u.eed_0.is_tu) {
-            char *utf8 = bit_convert_TU(data->u.eed_0_r2007.string);
+            char *utf8 = bit_TU_to_utf8(data->u.eed_0_r2007.string);
             entry_obj.set("value", utf8 ? std::string(utf8) : std::string(""));
             free(utf8);
           } else
@@ -1133,7 +1129,7 @@ emscripten::val dwg_object_xrecord_get_xdata_wrapper(uintptr_t xrecord_ptr) {
     switch (vtype) {
       case DWG_VT_STRING: {
         if (rbuf->value.str.is_tu) {
-          char* utf8 = bit_convert_TU(rbuf->value.str.u.wdata);
+          char* utf8 = bit_TU_to_utf8(rbuf->value.str.u.wdata);
           entry.set("value", utf8 ? std::string(utf8) : std::string(""));
           free(utf8);
         } else if (rbuf->value.str.u.data) {

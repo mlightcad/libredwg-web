@@ -21039,7 +21039,7 @@ static __nonnull ((1, 3, 4)) Dxf_Pair *new_object (
             }
           if (ctrl_id && pair->code == 70
               && obj->fixedtype == DWG_TYPE_BLOCK_HEADER
-              && dat->from_version >= R_2007a)
+              && dat->from_version >= R_2007)
             {
               // Since R2007, BLOCK_RECORD group 70 is the insertion units.
               // The block-type flags are stored in the BLOCK entity.

@@ -92,6 +92,11 @@ emscripten::val dxf_read_file_wrapper(const std::string& filename) {
 #else
   Dwg_Data* dwg = new Dwg_Data();
   memset(dwg, 0, sizeof(Dwg_Data));
+  // R_INVALID is -1 since LibreDWG 0.15; a zeroed Dwg_Data would look like
+  // R_MC0_0 and skip dxf_fixup_header's copy of $ACADVER into header.version
+  // for DXF files newer than R2000.
+  dwg->header.version = R_INVALID;
+  dwg->header.from_version = R_INVALID;
   int error = dxf_read_file(filename.c_str(), dwg);
   if (error < DWG_ERR_CRITICAL)
     {
@@ -170,9 +175,9 @@ emscripten::val dwg_get_class_wrapper(uintptr_t dwg_ptr, unsigned int index) {
     emscripten::val result = emscripten::val::object();
     result.set("num", cls->number);
     result.set("proxyflag", cls->proxyflag);
-    result.set("appname", std::string(cls->appname));
-    result.set("cppname", std::string(cls->cppname));
-    result.set("dxfname", std::string(cls->dxfname));
+    result.set("appname", bitcode_t_to_utf8(cls->appname));
+    result.set("cppname", bitcode_t_to_utf8(cls->cppname));
+    result.set("dxfname", std::string(cls->dxfname ? cls->dxfname : ""));
     result.set("is_zombie", cls->is_zombie);
     result.set("item_class_id", cls->item_class_id);
     result.set("num_instances", cls->num_instances);
@@ -287,7 +292,7 @@ std::string dwg_variable_dict_wrapper(
   uintptr_t dwg_ptr,
   const std::string& name) {
   Dwg_Data* dwg = reinterpret_cast<Dwg_Data*>(dwg_ptr);
-  return std::string(dwg_variable_dict(dwg, name.c_str()));
+  return bitcode_t_to_utf8(dwg_variable_dict(dwg, name.c_str()));
 }
 
 double dwg_model_x_min_wrapper(uintptr_t dwg_ptr) {

@@ -5,7 +5,13 @@
 #include "dwg.h"
 #include "dwg_api.h"
 #include "common.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
 #include "bits.h"
+#ifdef __cplusplus
+}
+#endif
 #include "binding_common.h"
 
 using namespace emscripten;
@@ -80,37 +86,41 @@ bool is_dwg_object_wrapper(const std::string& name) {
 
 template <typename T>
 emscripten::val get_obj_value(const Dwg_Data *dwg, T _obj, const Dwg_DYNAPI_field *f) {
+  (void)dwg;
   emscripten::val result = emscripten::val::object();
   result.set("success", true); 
-  if (f->is_string || strEQc(f->type, "TF")) {
-    // UTF8 String
-    // BITCODE_T is UCS-2 (TU) only for R2007+ DWG input; pre-R2007 and DXF/JSON
-    // keep code-page TV bytes. Subclass reads must pass dwg so IS_FROM_TU_DWG
-    // can decide; without dwg prefer TV + bin (same as dictionary texts).
-    const bool is_tu = dwg ? IS_FROM_TU_DWG (dwg) : false;
-    if (is_tu && strNE (f->type, "TF")) { /* not TF */
-        BITCODE_TU wstr = *(BITCODE_TU*)((char*)_obj + f->offset);
-        if (!wstr) {
-          result.set("data", std::string());
-          return result;
-        }
-        char *utf8 = bit_convert_TU(wstr);
-        if (!utf8) { // some conversion error, invalid wchar (nyi)
-          result.set("success", false);
-          result.set("message", std::string("Failed to convert string!"));
-          return result;
-        }
-        result.set("data", std::string(utf8));
-        free(utf8);
-    } else {
-      char *utf8 = *(char **)((char*)_obj + f->offset);
+  if (strEQc(f->type, "TF")) {
+    char *utf8 = *(char **)((char*)_obj + f->offset);
+    if (!utf8) {
+      result.set("data", std::string());
+      return result;
+    }
+    const std::string str = std::string(utf8);
+    result.set("data", str);
+    result.set("bin", dwg_ptr_to_unsigned_char_array((unsigned char*)utf8, str.length()));
+  } else if (f->is_string || strEQc(f->type, "T") || strEQc(f->type, "TV")
+             || strEQc(f->type, "TU")) {
+    // BITCODE_T is a Dwg_String*: width 2 is UTF-16, otherwise code-page/UTF-8.
+    // Keep the old TV + bin path so the JS decoder can still apply the DWG
+    // codepage; UTF-16 is converted to UTF-8 here.
+    BITCODE_T s = *(BITCODE_T*)((char*)_obj + f->offset);
+    if (!s) {
+      result.set("data", std::string());
+      return result;
+    }
+    if (s->width == 2) {
+      char *utf8 = bit_T_to_utf8(s);
       if (!utf8) {
-        result.set("data", std::string());
+        result.set("success", false);
+        result.set("message", std::string("Failed to convert string!"));
         return result;
       }
-      const std::string str = std::string(utf8);
+      result.set("data", std::string(utf8));
+      bit_free_T_utf8(utf8, s);
+    } else {
+      const std::string str = std::string(s->str, s->len);
       result.set("data", str);
-      result.set("bin", dwg_ptr_to_unsigned_char_array((unsigned char*)utf8, str.length()));
+      result.set("bin", dwg_ptr_to_unsigned_char_array((unsigned char*)s->str, s->len));
     }
   } else if (strEQc(f->type, "RL") || strEQc(f->type, "BL") || strEQc (f->type, "MS")) {
     // INT32

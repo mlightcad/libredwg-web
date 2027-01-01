@@ -11,6 +11,7 @@ import {
   DwgPoint3D,
   DwgPoint4D,
   DwgVersion,
+  dwgVersionInvalid,
   dwgVersions,
   DwgXData
 } from './database/index.js'
@@ -204,6 +205,9 @@ export class LibreDwg {
    */
   dwg_get_version_type(data: Dwg_Data_Ptr): DwgVersion {
     const version = this.wasmInstance.dwg_get_version_type(data)
+    if (version < 0 || version >= dwgVersions.length) {
+      return dwgVersionInvalid
+    }
     return dwgVersions[version]
   }
 
