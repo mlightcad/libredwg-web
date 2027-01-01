@@ -70,6 +70,7 @@ add_executable(decode_test
   ../../src/print.c
   ../../src/decode2.c
   ../../src/acds.c
+  ../../src/geom.c
   tests_common.h)
 #set_property(TARGET decode_test
 #  PROPERTY LINK_LIBRARIES -lm ${CMAKE_THREAD_LIBS_INIT})
