@@ -1,6 +1,8 @@
 name: macOS CI
 # Separate from Github CI: capacity-constrained macOS runners may never be
 # picked up and end as cancelled, which must not fail the main CI run.
+# Native C `make check` is only needed when WASM inputs under src/ or include/
+# change (the same C paths that force a WASM rebuild). JS-only PRs skip this.
 on:
   push:
     branches:
@@ -10,9 +12,17 @@ on:
     tags:
       - '0.*.*'
       - '0.*'
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - '.github/workflows/macos.yml'
   pull_request:
     branches:
       - '*'
+    paths:
+      - 'src/**'
+      - 'include/**'
+      - '.github/workflows/macos.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
