@@ -68,6 +68,22 @@ export { createModule }
 
 export type LibreDwgEx = LibreDwg & MainModule
 
+/**
+ * Options for {@link LibreDwg.convert} and {@link LibreDwg.convertEx}.
+ */
+export interface DwgConvertOptions {
+  /**
+   * Convert model-space and paper-space entities immediately, and convert
+   * every other block the first time its `entities` array is read.
+   *
+   * The database then depends on `Dwg_Data` until those blocks are read, so
+   * keep the drawing alive until then. `dwg_free` converts any remaining
+   * lazy blocks before releasing native memory. Serializing the database
+   * (`JSON.stringify`, `postMessage`) also reads every block.
+   */
+  lazyBlocks?: boolean
+}
+
 /** Dwg_Version_Type index of R_2007; mirrors include/dwg.h / IS_FROM_TU_DWG. */
 const DWG_VERSION_R2007 = dwgVersions.findIndex(v => v.type === 'r2007')
 
@@ -92,6 +108,11 @@ export class LibreDwg {
    * BITCODE_T can distinguish R2007+ UCS-2 from code-page / DXF TV strings.
    */
   private activeDwg: Dwg_Data_Ptr = 0
+  /**
+   * Converters that still own deferred block entities for a live `Dwg_Data`.
+   * Kept until those blocks are materialized or the drawing is freed.
+   */
+  private lazyConverters = new Map<Dwg_Data_Ptr, LibreDwgConverter[]>()
 
   private constructor(wasmInstance: MainModule) {
     this.wasmInstance = wasmInstance
@@ -250,31 +271,60 @@ export class LibreDwg {
   }
 
   /**
-   * Converts Dwg_Data instance to DwgDatabase instance. DwgDatabase instance doesn't depend on
-   * Dwg_Data instance any more after conversion. So you can call function dwg_free to free memory
-   * occupied by Dwg_Data.
+   * Converts Dwg_Data instance to DwgDatabase instance. By default the
+   * DwgDatabase instance doesn't depend on Dwg_Data after conversion, so you
+   * can call dwg_free to free memory occupied by Dwg_Data.
+   *
+   * With `{ lazyBlocks: true }`, only model space and paper space entities
+   * are converted up front. Other blocks stay tied to Dwg_Data until
+   * `entities` is first read, or until dwg_free converts the rest.
    * @param data Pointer to Dwg_Data instance.
+   * @param options Conversion options. `lazyBlocks` is off by default.
    * @returns Returns the converted DwgDatabase.
    */
-  convert(data: Dwg_Data_Ptr) {
-    this.prepareStringDecoder(data)
-    const converter = new LibreDwgConverter(this as unknown as LibreDwgEx)
-    return converter.convert(data)
+  convert(data: Dwg_Data_Ptr, options?: DwgConvertOptions) {
+    return this.convertDatabase(data, options).database
   }
 
   /**
    * Converts Dwg_Data instance to DwgDatabase instance and returns conversion statistics.
-   * DwgDatabase instance doesn't depend on Dwg_Data instance any more after conversion.
-   * So you can call function dwg_free to free memory occupied by Dwg_Data.
+   * By default the DwgDatabase instance doesn't depend on Dwg_Data after conversion,
+   * so you can call dwg_free to free memory occupied by Dwg_Data.
+   *
+   * With `{ lazyBlocks: true }`, statistics only cover entities converted so
+   * far. Keep Dwg_Data until remaining blocks are read or dwg_free runs.
    * @param data Pointer to Dwg_Data instance.
+   * @param options Conversion options. `lazyBlocks` is off by default.
    * @returns Returns the converted DwgDatabase and conversion statistics.
    */
-  convertEx(data: Dwg_Data_Ptr) {
+  convertEx(data: Dwg_Data_Ptr, options?: DwgConvertOptions) {
+    const { database, converter } = this.convertDatabase(data, options)
+    return {
+      database,
+      stats: converter.getConversionStats()
+    }
+  }
+
+  private convertDatabase(data: Dwg_Data_Ptr, options?: DwgConvertOptions) {
     this.prepareStringDecoder(data)
     const converter = new LibreDwgConverter(this as unknown as LibreDwgEx)
-    return {
-      database: converter.convert(data),
-      stats: converter.getConversionStats()
+    const database = converter.convert(data, options)
+    if (converter.hasPendingLazyBlocks()) {
+      const pending = this.lazyConverters.get(data)
+      if (pending) pending.push(converter)
+      else this.lazyConverters.set(data, [converter])
+    }
+    return { database, converter }
+  }
+
+  /**
+   * Restores the string decoder and active drawing used by dynapi reads.
+   * Lazy block conversion needs this after another drawing was converted.
+   * @internal
+   */
+  activateDrawing(data: Dwg_Data_Ptr) {
+    if (data && (this.activeDwg !== data || !this.decoder)) {
+      this.prepareStringDecoder(data)
     }
   }
 
@@ -315,17 +365,28 @@ export class LibreDwg {
     if (!data) {
       return
     }
-    if (data === this.activeDwg) {
-      this.activeDwg = 0
-      this.decoder = undefined
-    }
     try {
-      this.wasmInstance.dwg_free(data)
-    } catch {
+      const lazyConverters = this.lazyConverters.get(data)
+      if (lazyConverters) {
+        this.activateDrawing(data)
+        for (const converter of lazyConverters) {
+          converter.materializeAllLazyBlocks()
+        }
+      }
+    } finally {
+      this.lazyConverters.delete(data)
+      if (data === this.activeDwg) {
+        this.activeDwg = 0
+        this.decoder = undefined
+      }
       try {
-        this.wasmInstance.dwg_abandon(data)
+        this.wasmInstance.dwg_free(data)
       } catch {
-        // best effort; wasm heap may already be corrupt
+        try {
+          this.wasmInstance.dwg_abandon(data)
+        } catch {
+          // best effort; wasm heap may already be corrupt
+        }
       }
     }
   }
