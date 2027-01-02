@@ -50,7 +50,7 @@ import {
   DwgXRecordObject,
   HEADER_VARIABLES
 } from '../database/index.js'
-import { LibreDwgEx } from '../libredwg.js'
+import type { DwgConvertOptions, LibreDwgEx } from '../libredwg.js'
 import {
   Dwg_Array_Ptr,
   Dwg_Color,
@@ -78,6 +78,14 @@ import {
 /**
  * Class used to convert Dwg_Data instance to DwgDatabase instance.
  */
+type PendingLazyBlock = {
+  record: DwgBlockRecordTableEntry
+  item: Dwg_Object_Object_Ptr
+  obj: Dwg_Object_Ptr
+  numOwned: number
+  converted?: DwgEntity[]
+}
+
 export class LibreDwgConverter {
   private libredwg: LibreDwgEx
   private entityConverter: LibreEntityConverter
@@ -90,6 +98,12 @@ export class LibreDwgConverter {
   /** Entity indices whose ownerhandle does not resolve to any object. */
   private ownerlessOrphanIndices: number[] | null = null
   private orphanIndexDataPtr: Dwg_Data_Ptr | null = null
+  /**
+   * When true, only model-space and paper-space block entities are converted
+   * during {@link convert}. Other blocks convert on first `entities` access.
+   */
+  private lazyBlockConversion = false
+  private pendingLazyBlocks: PendingLazyBlock[] = []
 
   constructor(instance: LibreDwgEx) {
     this.libredwg = instance
@@ -110,11 +124,13 @@ export class LibreDwgConverter {
   private lineweightSupported = true
   private drawingVersion = 0
 
-  convert(data: Dwg_Data_Ptr) {
+  convert(data: Dwg_Data_Ptr, options?: DwgConvertOptions) {
     this.entityConverter.clear()
     this.orphanEntitiesByBlock = null
     this.ownerlessOrphanIndices = null
     this.orphanIndexDataPtr = data
+    this.lazyBlockConversion = !!options?.lazyBlocks
+    this.pendingLazyBlocks = []
     this.layerPlotFlagSupported = true
     const alDimContexts: DwgAlDimObjectContextDataObject[] = []
     const blkRefContexts: DwgBlkRefObjectContextDataObject[] = []
@@ -424,6 +440,24 @@ export class LibreDwgConverter {
     }
   }
 
+  /** True while some block entities still wait for the first `entities` read. */
+  hasPendingLazyBlocks() {
+    return this.pendingLazyBlocks.some(
+      pending => pending.converted === undefined
+    )
+  }
+
+  /**
+   * Converts every block whose entities were deferred by `lazyBlocks`.
+   * Safe to call more than once. `dwg_free` uses this so remaining blocks
+   * are materialized before the native drawing is released.
+   */
+  materializeAllLazyBlocks() {
+    for (const pending of this.pendingLazyBlocks) {
+      this.materializePendingBlock(pending)
+    }
+  }
+
   private safeObjectTio(obj: Dwg_Object_Ptr): Dwg_Object_Object_TIO_Ptr | null {
     const libredwg = this.libredwg
     try {
@@ -642,26 +676,72 @@ export class LibreDwgConverter {
       bmpPreview = uint8ArrayToHexString(bmpPreviewBinaryData)
     }
 
+    const deferEntities =
+      this.lazyBlockConversion &&
+      !isModelSpace(commonAttrs.name) &&
+      !isPaperSpace(commonAttrs.name)
+    const entities = deferEntities
+      ? []
+      : this.convertBlockRecordEntities(
+          item,
+          obj,
+          commonAttrs.handle,
+          commonAttrs.name,
+          num_owned
+        )
+
+    const record: DwgBlockRecordTableEntry = {
+      ...commonAttrs,
+      flags: flags,
+      xrefPath: xrefPath,
+      isUnloaded: isUnloaded,
+      description: description,
+      basePoint: basePoint,
+      layout: layout,
+      insertionUnits: insertionUnits,
+      explodability: explodability,
+      scalability: scalability,
+      bmpPreview: bmpPreview,
+      entities: entities
+    }
+    if (deferEntities) {
+      this.deferBlockEntities(record, item, obj, num_owned)
+    }
+    return record
+  }
+
+  /**
+   * Converts the entities owned by one block record, including the
+   * ownership-list fallbacks used for damaged DWG files.
+   */
+  private convertBlockRecordEntities(
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr,
+    ownerHandle: string,
+    blockName: string,
+    numOwned: number
+  ): DwgEntity[] {
+    const libredwg = this.libredwg
     // Sometimes function get_first_owned_entity returns 0 when trying to iterate entities in one block.
     // I guess it is one bug on libredwg. I logged [one bug](https://github.com/LibreDWG/libredwg/issues/1199)
     // on libredwg too. In this time, I try to use property 'entities' of block header to iterate entities.
-    let entities = this.convertEntities(obj, commonAttrs.handle)
+    let entities = this.convertEntities(obj, ownerHandle)
     if (!entities || entities.length == 0) {
       entities = []
       const entities_ptr = libredwg.dwg_dynapi_entity_data<number>(item, 'entities')
       if (entities_ptr) {
         const object_ref_ptr_array = libredwg.dwg_ptr_to_object_ref_ptr_array(
           entities_ptr,
-          num_owned
+          numOwned
         )
         const converter = this.entityConverter
-        for (let index = 0; index < num_owned; index++) {
+        for (let index = 0; index < numOwned; index++) {
           const object = libredwg.dwg_ref_get_object(
             object_ref_ptr_array[index]
           )
           const entity = converter.convert(object)
           if (entity) {
-            entity.ownerBlockRecordSoftId = commonAttrs.handle
+            entity.ownerBlockRecordSoftId = ownerHandle
             entities.push(entity)
           }
         }
@@ -677,8 +757,8 @@ export class LibreDwgConverter {
       const orphans = this.convertOrphanOwnedEntities(
         this.orphanIndexDataPtr,
         obj,
-        commonAttrs.handle,
-        commonAttrs.name
+        ownerHandle,
+        blockName
       )
       if (orphans.length) {
         if (entities.length === 0) {
@@ -693,21 +773,59 @@ export class LibreDwgConverter {
         }
       }
     }
+    return entities
+  }
 
-    return {
-      ...commonAttrs,
-      flags: flags,
-      xrefPath: xrefPath,
-      isUnloaded: isUnloaded,
-      description: description,
-      basePoint: basePoint,
-      layout: layout,
-      insertionUnits: insertionUnits,
-      explodability: explodability,
-      scalability: scalability,
-      bmpPreview: bmpPreview,
-      entities: entities
+  private deferBlockEntities(
+    record: DwgBlockRecordTableEntry,
+    item: Dwg_Object_Object_Ptr,
+    obj: Dwg_Object_Ptr,
+    numOwned: number
+  ) {
+    const pending: PendingLazyBlock = {
+      record,
+      item,
+      obj,
+      numOwned
     }
+    this.pendingLazyBlocks.push(pending)
+    Object.defineProperty(record, 'entities', {
+      configurable: true,
+      enumerable: true,
+      get: () => this.materializePendingBlock(pending),
+      set: (value: DwgEntity[]) => {
+        pending.converted = value
+        Object.defineProperty(record, 'entities', {
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value
+        })
+      }
+    })
+  }
+
+  private materializePendingBlock(pending: PendingLazyBlock): DwgEntity[] {
+    if (pending.converted !== undefined) {
+      return pending.converted
+    }
+    if (this.orphanIndexDataPtr != null) {
+      this.libredwg.activateDrawing(this.orphanIndexDataPtr)
+    }
+    pending.converted = this.convertBlockRecordEntities(
+      pending.item,
+      pending.obj,
+      pending.record.handle,
+      pending.record.name,
+      pending.numOwned
+    )
+    Object.defineProperty(pending.record, 'entities', {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: pending.converted
+    })
+    return pending.converted
   }
 
   private convertEntities(

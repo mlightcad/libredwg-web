@@ -134,6 +134,12 @@ const db = this.libredwg.convert(dwg);
 this.libredwg.dwg_free(db);
 ```
 
+`convert` / `convertEx` accept `{ lazyBlocks: true }` for drawings with many
+blocks. Model space and paper space are converted immediately; every other
+block converts its entities the first time `entities` is read. Keep `dwg`
+alive until those blocks are read. `dwg_free` converts any remaining lazy
+blocks first. `JSON.stringify` and `postMessage` also read every block.
+
 ### Usage with node.js
 
 ```typescript
